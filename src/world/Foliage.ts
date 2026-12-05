@@ -53,6 +53,12 @@ export class Foliage {
    */
   track: { probe(p: THREE.Vector3, hint: number): { lateral: number; edgeRatio: number } } | null = null;
 
+  /**
+   * Kartmates: trees and shrubs keep this far clear of the road edge, metres,
+   * matching Scenery's obstacle-free corridor. Grass tufts are exempt.
+   */
+  private static readonly CORRIDOR = 7;
+
   /** true if a plant of this footprint radius at `p` would sit on the road or its kerb */
   private onRoad(p: THREE.Vector3, t: number, radius: number): boolean {
     if (!this.track) return false;
@@ -60,7 +66,7 @@ export class Foliage {
     const lat = Math.abs(pr.lateral);
     if (!Number.isFinite(lat) || !(pr.edgeRatio > 0)) return false;
     const halfWidth = lat / pr.edgeRatio;
-    return lat < halfWidth + radius + 1.2;   // 1.2 m: the kerb and a little air
+    return lat < halfWidth + Math.max(radius + 1.2, Foliage.CORRIDOR);
   }
   readonly meshes: THREE.Object3D[] = [];
 
@@ -583,6 +589,7 @@ export class Foliage {
    * distinct silver band) and the row spacing, not the anatomy.
    */
   olive(p: THREE.Vector3, scale: number, yaw: number) {
+    if (this.onRoad(p, -1, scale * 1.2)) return;
     const rng = this.rng;
     this.shrub.add(
       _mat.compose(p, _quat.setFromEuler(_euler.set(0, yaw, 0, 'YXZ')), _scl.set(scale * (1.0 + rng() * 0.35), scale * (0.78 + rng() * 0.3), scale * (1.0 + rng() * 0.35))).clone(),
@@ -596,6 +603,7 @@ export class Foliage {
 
   /** A vine row segment: wide, low and flat, so a run of them reads as combing. */
   vine(p: THREE.Vector3, scale: number, yaw: number) {
+    if (this.onRoad(p, -1, scale * 1.2)) return;
     const rng = this.rng;
     this.shrub.add(_mat.compose(p, _quat.setFromEuler(_euler.set(0, yaw, 0, 'YXZ')), _scl.set(scale * 1.9, scale * 0.55, scale * 0.62)).clone(), {
       wind: new THREE.Vector4(rng() * 100, 1.2, 0, 0.35),

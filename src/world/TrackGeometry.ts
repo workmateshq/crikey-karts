@@ -1036,7 +1036,11 @@ export function buildTrackGeometry(track: Track, ctx: Ctx) {
   buildKerbs(track, lib, g);
   buildMarkings(track, lib, g);
   buildBoostPads(track, lib, g);
-  buildCornerBoards(track, lib, g);
+  // Kartmates: the red/cream count boards, half-red "direction" plates and
+  // striped pylons are replaced by yellow-on-black arrow chevrons, placed by
+  // Scenery.placeChevrons(). A plate that is "heavier on one side" did not read
+  // as a direction to anyone.
+  if (!NO_CORNER_BOARDS) buildCornerBoards(track, lib, g);
   buildSkirt(track, lib, g);
   buildTerrain(track, lib, g);
   buildSea(track, lib, g);
@@ -2462,6 +2466,8 @@ function boardMaterial(lib: MatLib): THREE.Material {
     normalScale: new THREE.Vector2(0.45, 0.45),
   });
 }
+
+const NO_CORNER_BOARDS = true;
 
 function buildCornerBoards(track: Track, lib: MatLib, root: THREE.Group) {
   const cl = track.cl;

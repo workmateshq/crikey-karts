@@ -452,6 +452,9 @@ export class Menus {
   }
 
   private fillRoster(ctx: Ctx) {
+    // Kartmates: the select screen opens on the blue kart (Koa), not the red.
+    const blue = ctx.race.karts.findIndex((k) => k.stats.name === 'Koa');
+    if (blue >= 0) ctx.race.selectKart(blue);
     const karts = ctx.race.karts;
     this.rosterEl.textContent = '';
     this.cards.length = 0;

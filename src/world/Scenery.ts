@@ -20,6 +20,7 @@ import type { Ctx, System, TrackSample } from '../types';
 import { Surface } from '../types';
 import { Water, type SeaField } from './Water';
 import { Foliage } from './Foliage';
+import { KERB_W } from './TrackLayout';
 import {
   GeoAccum,
   InstSet,
@@ -75,6 +76,8 @@ import {
   startLightsGeo,
   tentGeo,
   trs,
+  patchInstUv,
+  patchLod,
   tyreGeo,
   wallSignGeo,
   windmillGeo,
@@ -354,6 +357,7 @@ export class Scenery implements System {
     this.dressVergeTransition();
     this.dressNearFrame();
     this.dressGulls();
+    this.placeChevrons();
     this.emit();
 
     ctx.scene.add(this.group);
@@ -819,6 +823,85 @@ export class Scenery implements System {
     patchBob(sailMat, this.u);
     patchAerial(sailMat, this.u, 340, 1900);
     S('farSail', this.sailGeo(), sailMat);
+    // Corner chevrons, in place of the marshal flags: see placeChevrons().
+    const chevMat = new THREE.MeshStandardMaterial({
+      map: chevronTexture(), emissiveMap: chevronTexture(), emissive: 0xffffff,
+      emissiveIntensity: 0.28, roughness: 0.55, metalness: 0,
+    });
+    M.register(chevMat);
+    patchInstUv(chevMat);
+    patchLod(chevMat, this.u);
+    const chev = chevronGeo();
+    S('chevron', chev.face, chevMat);
+    S('chevronFrame', chev.frame, M.metal);
+    this.clearRoadCorridor();
+  }
+
+  /**
+   * Kartmates: an obstacle-free strip along both sides of the whole circuit.
+   *
+   * A dozen dressing passes drop props onto the verge (crates, tyre stacks,
+   * barrels, bollards, flags and marshal posts, stalls, parasols, A-frames,
+   * dry-stone and courtyard walls, timber kit), and from the driver's seat
+   * they read as an obstacle course. Rather than edit every pass, each
+   * placement is checked here at the one point they all go through: anything
+   * whose centre lands between the road edge and CORRIDOR metres out is
+   * simply not built. Things ON the road line (arches, the bridge deck) and
+   * everything further back (houses, the grandstand, groves) are untouched,
+   * and so is the sea side, where the quay edge belongs.
+   */
+  private static readonly CORRIDOR = 7;
+  private static readonly CORRIDOR_SETS = [
+    'barrel', 'bollard', 'crate', 'tyre', 'flag', 'marshal', 'marshalFlag',
+    'aframe', 'aframePanel', 'wallsign', 'wallsignPanel', 'sponsor', 'sponsorPost',
+    'chairFrame', 'chairCloth', 'parasolPole', 'parasolTop', 'lampArm', 'lampGlow', 'net',
+    'debris0', 'debris1', 'debris2', 'stallFrame0', 'stallFrame1', 'stallCanopy0', 'stallCanopy1', 'tent0', 'tent1',
+  ];
+  private static readonly CORRIDOR_ACC = ['stone', 'wood', 'wall', 'trim'];
+
+  private inCorridor(p: THREE.Vector3, reach = Scenery.CORRIDOR, seaToo = false): boolean {
+    const pr = this.ctx.track.probe(p, -1);
+    const lat = Math.abs(pr.lateral);
+    if (!Number.isFinite(lat) || !(pr.edgeRatio > 0)) return false;
+    const past = lat - lat / pr.edgeRatio;   // metres beyond the road edge
+    if (past <= 0.3 || past >= reach) return false;
+    return seaToo || !this.isSea(pr.t, pr.lateral);
+  }
+
+  /**
+   * Red-and-white pennants read as corner markers that point nowhere; the
+   * chevrons do that job now, so pennants are cleared from a wider band than
+   * the rest of the clutter, on the sea side as well.
+   */
+  private static readonly WIDE_CLEAR: Record<string, number> = { flag: 16 };
+
+  private clearRoadCorridor() {
+    const centre = new THREE.Vector3();
+    const box = new THREE.Box3();
+    for (const k of Scenery.CORRIDOR_SETS) {
+      const set = this.sets[k];
+      if (!set) continue;
+      const add = set.add.bind(set);
+      const wide = Scenery.WIDE_CLEAR[k];
+      set.add = (m: THREE.Matrix4, o?: any) => {
+        centre.setFromMatrixPosition(m);
+        if (wide ? this.inCorridor(centre, wide, true) : this.inCorridor(centre)) return;
+        add(m, o);
+      };
+    }
+    for (const k of Scenery.CORRIDOR_ACC) {
+      const acc = this.acc[k];
+      if (!acc) continue;
+      const add = acc.add.bind(acc);
+      acc.add = (g: THREE.BufferGeometry, m: THREE.Matrix4, ...rest: any[]) => {
+        // Some kit is built in world space with an identity matrix, so judge
+        // by where the geometry actually is, not by the matrix origin.
+        if (!g.boundingBox) g.computeBoundingBox();
+        box.copy(g.boundingBox!).applyMatrix4(m).getCenter(centre);
+        if (this.inCorridor(centre)) return;
+        (add as any)(g, m, ...rest);
+      };
+    }
   }
 
   /**
@@ -2025,8 +2108,10 @@ export class Scenery implements System {
     this.at(t, side * (s.halfWidth + dist + 1.8), _p2, s);
     this.settle(_p2, t);
     const m = trs(_p2.x, _p2.y, _p2.z, Math.atan2(-s.binormal.x * side, -s.binormal.z * side));
-    this.sets.marshal.add(m, { color: _col.set(0xf2ece0).clone(), uv: new THREE.Vector4(1, 1, 0, 0), lod: 220 });
-    this.sets.marshalFlag.add(m, { uv: new THREE.Vector4(0.25, 0.25, 0, 0.25), wind: new THREE.Vector4(rng() * 100, 0, 0, 0), lod: 220 });
+    if (!Scenery.NO_MARSHALS) {
+      this.sets.marshal.add(m, { color: _col.set(0xf2ece0).clone(), uv: new THREE.Vector4(1, 1, 0, 0), lod: 220 });
+      this.sets.marshalFlag.add(m, { uv: new THREE.Vector4(0.25, 0.25, 0, 0.25), wind: new THREE.Vector4(rng() * 100, 0, 0, 0), lod: 220 });
+    }
     this.claim(_p2, 2.5);
     return true;
   }
@@ -3642,6 +3727,43 @@ export class Scenery implements System {
 
   private signSeq = 0;
   private static readonly NO_SIGNS = true;
+  private static readonly NO_MARSHALS = true;
+
+  /**
+   * Corner chevrons: a board every few metres along the OUTSIDE of each real
+   * corner, arrows pointing into the turn, facing the oncoming driver. They sit
+   * just behind the invisible edge barrier, so they guide without ever being
+   * something to hit.
+   */
+  private placeChevrons() {
+    const track = this.ctx.track;
+    const L = track.length;
+    if (!L) return;
+    const STEP = 10;      // metres between boards
+    const WIN = 14;       // half-window the heading change is measured over
+    const MIN_TURN = 0.22; // radians across 2*WIN (~13 deg): this circuit's sweepers measure 0.26-0.43
+    const ta = new THREE.Vector3(), tb = new THREE.Vector3();
+    const mirror = new THREE.Vector4(-1, 1, 1, 0), plain = new THREE.Vector4(1, 1, 0, 0);
+    for (let d = 0; d < L; d += STEP) {
+      ta.copy(track.sampleByDistance((d - WIN + L) % L).tangent).setY(0).normalize();
+      tb.copy(track.sampleByDistance((d + WIN) % L).tangent).setY(0).normalize();
+      const turn = Math.acos(clamp(ta.dot(tb), -1, 1));
+      if (turn < MIN_TURN) continue;
+      const s = track.sampleByDistance(d);
+      // binormal is the driver's right; the heading swinging toward it is a right-hander
+      const right = tb.dot(s.binormal) - ta.dot(s.binormal) > 0;
+      const side = right ? -1 : 1;
+      const lat = side * (s.halfWidth + KERB_W + 1.6);
+      if (this.isSea(s.t, lat, s)) continue;
+      this.at(s.t, lat, _p, s);
+      this.settle(_p, s.t);
+      if (Math.abs(_p.y - s.pos.y) > 3.5) continue; // off a bridge or a drop (the banking alone is 2.4 m)
+      // local +Z faces the driver, so local +X (the arrow) is the driver's right
+      const m = trs(_p.x, _p.y, _p.z, Math.atan2(-s.tangent.x, -s.tangent.z), 1.25);
+      this.sets.chevronFrame.add(m, { lod: 260 });
+      this.sets.chevron.add(m, { uv: right ? plain : mirror, lod: 260 });
+    }
+  }
 
   /**
    * ==========================================================================
@@ -3756,6 +3878,9 @@ export class Scenery implements System {
   }
 
   private marshalPost(t: number, s: TrackSample, side: number, rng: RNG) {
+    // Marshal posts and their flags were dropped for the corner chevrons
+    // (placeChevrons): a stiff red-and-white flag told the driver nothing.
+    if (Scenery.NO_MARSHALS) return;
     const lat = side * (s.halfWidth + 3.4);
     if (this.isSea(t, lat, s)) return;
     this.at(t, lat, _p, s);
@@ -5194,4 +5319,38 @@ export class Scenery implements System {
     this.sets = {};
     this.acc = {};
   }
+}
+
+/** Board face 1.5 x 0.75 m at 1.05 m, its backing and two legs; the face sits proud of the backing. */
+function chevronGeo(): { face: THREE.BufferGeometry; frame: THREE.BufferGeometry } {
+  const face = new THREE.PlaneGeometry(1.5, 0.75);
+  face.translate(0, 1.05, 0.026);
+  const acc = new GeoAccum();
+  acc.add(bevelBox(1.58, 0.83, 0.05, 0.012, 2), trs(0, 1.05, 0, 0), new THREE.Color(0.16, 0.17, 0.2));
+  for (const x of [-0.5, 0.5]) acc.add(bevelBox(0.07, 0.7, 0.07, 0.012, 2), trs(x, 0.35, -0.04, 0), new THREE.Color(0.55, 0.57, 0.6));
+  return { face, frame: acc.build()! };
+}
+
+let _chevTex: THREE.CanvasTexture | null = null;
+/** Three bold yellow chevrons pointing +u (right) on a near-black board. */
+function chevronTexture(): THREE.CanvasTexture {
+  if (_chevTex) return _chevTex;
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#12151c';
+  g.fillRect(0, 0, 256, 128);
+  g.fillStyle = '#ffd23f';
+  for (let i = 0; i < 3; i++) {
+    const x = 42 + i * 62;
+    g.beginPath();
+    g.moveTo(x, 14); g.lineTo(x + 30, 14); g.lineTo(x + 66, 64);
+    g.lineTo(x + 30, 114); g.lineTo(x, 114); g.lineTo(x + 36, 64);
+    g.closePath(); g.fill();
+  }
+  g.strokeStyle = '#f2ece0'; g.lineWidth = 6; g.strokeRect(3, 3, 250, 122);
+  _chevTex = new THREE.CanvasTexture(c);
+  _chevTex.colorSpace = THREE.SRGBColorSpace;
+  _chevTex.anisotropy = 4;
+  return _chevTex;
 }

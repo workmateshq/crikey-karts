@@ -12,14 +12,16 @@ import type { Synth } from './Synth';
 const TRACK_URL = `${import.meta.env.BASE_URL}daljit_kundi-the-outerworld-under-the-stars.mp3`;
 
 /** a finished mp3 is mastered far hotter than the old score's buses */
-const LEVEL_MENU = 0.32;
-const LEVEL_RACE = 0.75;
+const LEVEL_MENU = 0.55;
+const LEVEL_RACE = 1.1;
+/** the finish and results screens: the song is the loudest thing in the mix */
+const LEVEL_RESULTS = 1.6;
 /** under the pause menu */
 const DUCKED = 0.22;
 const EPS = 0.0001;
 
 /** level while the track plays straight out of the element, before the mixer takes it */
-const EARLY_VOLUME = 0.32;
+const EARLY_VOLUME = 0.5;
 
 let shared: HTMLAudioElement | null = null;
 
@@ -60,6 +62,7 @@ export class Music {
   private running = false;
   private full = false;
   private ducked = false;
+  private results = false;
 
   constructor(s: Synth) {
     this.s = s;
@@ -85,7 +88,9 @@ export class Music {
   }
 
   private get level() {
-    return this.ducked ? DUCKED * LEVEL_RACE : this.full ? LEVEL_RACE : LEVEL_MENU;
+    if (this.ducked) return DUCKED * LEVEL_RACE;
+    if (this.results) return LEVEL_RESULTS;
+    return this.full ? LEVEL_RACE : LEVEL_MENU;
   }
 
   start() {
@@ -111,6 +116,13 @@ export class Music {
     if (this.full === full) return;
     this.full = full;
     if (this.running) this.s.glide(this.out.gain, this.level, 0.8);
+  }
+
+  /** swell up for the finish and the results screen */
+  setResults(on: boolean) {
+    if (this.results === on) return;
+    this.results = on;
+    if (this.running) this.s.glide(this.out.gain, this.level, on ? 1.2 : 0.8);
   }
 
   /** the old score sped up on the final lap; a recorded track keeps its tempo */

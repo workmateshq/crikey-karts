@@ -2448,7 +2448,7 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
 .km-join .km-btn:hover, .km-join .km-btn.sel { transform: none; }
 
 /* the item slot while it rides above the kart for the roulette */
-.kr-item.flying { z-index: 5; filter: drop-shadow(0 1vmin 1.8vmin rgba(4, 10, 26, 0.55)); }
+.kr-item.flying { z-index: 5; will-change: translate, scale; }
 
 /* lobby header: logo, then ROOM CODE · MATE · Copy invite link on one line */
 .km-lobby-top { display: flex; flex-direction: column; align-items: center; }

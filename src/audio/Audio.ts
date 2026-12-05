@@ -915,6 +915,8 @@ export class Audio implements System {
   private lastVolume = -1;
   private tunnel = -1;
   private sidechain = -1;
+  /** finish / results mix: music up, engine and ambience down */
+  private resultsMix = false;
   private lastAt = new Map<string, number>();
   private engineSend: GainNode | null = null;
   private onGesture = () => this.unlock();
@@ -1231,7 +1233,7 @@ export class Audio implements System {
     if (player && this.ambience) {
       const top = BASE_TOP_SPEED * (player.stats?.topSpeedMul ?? 1);
       const sp = Math.abs(player.forwardSpeed) / top;
-      if (paused) this.ambience.mute(now);
+      if (paused || this.resultsMix) this.ambience.mute(now);
       else this.ambience.update(now, sp, player.surface, player.airborne, 0.05);
     }
 
@@ -1239,6 +1241,14 @@ export class Audio implements System {
     if (music) {
       music.setFull(state === RaceState.Racing);
       music.setDuck(paused);
+      // Once the player crosses the line, the song takes over: it swells up and
+      // the engine bed steps back so the results are scored, not idled over.
+      const results = state === RaceState.Results || (state === RaceState.Finished && !!player?.finished);
+      music.setResults(results);
+      if (results !== this.resultsMix) {
+        this.resultsMix = results;
+        this.synth?.glide(this.synth.engine.gain, results ? 0.18 : 0.62, results ? 1.0 : 0.4, now);
+      }
       const laps = race?.totalLaps ?? 3;
       music.setFinalLap(
         !!player && !player.finished && player.lap >= laps - 1 && state === RaceState.Racing,

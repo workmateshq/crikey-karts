@@ -90,15 +90,19 @@ const ROULETTE_TIME = 1.15;
 
 // --- the roulette flies up over your kart (Kartmates) ------------------------
 /** seconds to fly from the corner to above the kart */
-const FLY_OUT = 0.22;
+const FLY_OUT = 0.55;
 /** seconds the landed item hangs above the kart before going home */
 const FLY_HOLD = 0.45;
 /** seconds to glide back to the corner */
-const FLY_BACK = 0.32;
+const FLY_BACK = 0.5;
 /** how far above the kart's centre the box rides, metres */
 const FLY_LIFT = 2.1;
 const FLY_SCALE = 0.4;
 const _fly = new Vector3();
+/** how fast the hover point chases the kart, per second — filters suspension bob */
+const FLY_FOLLOW = 9;
+/** slow in, slow out: a swoop that starts at full speed reads as the screen jumping */
+const easeInOut = (t: number) => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
 const easeOut = (k: number) => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
 
 // --- the drift -> mini-turbo -> boost loop ---------------------------------
@@ -246,6 +250,9 @@ export class HUD implements System {
   private flyLanded = -1;
   /** the slot's resting centre, viewport px, and the HUD's own scale */
   private flyHome = { x: 0, y: 0, s: 1 };
+  /** smoothed hover point above the kart; NaN until the first frame of a flight */
+  private flyX = NaN;
+  private flyY = NaN;
 
   // speedometer
   private speedWrap!: HTMLDivElement;
@@ -656,6 +663,7 @@ export class HUD implements System {
     }
     this.flyT = 0;
     this.flyLanded = -1;
+    this.flyX = this.flyY = NaN;
   }
 
   /**
@@ -667,8 +675,8 @@ export class HUD implements System {
     if (this.flyT < 0) return;
     this.flyT += dt;
     if (this.flyLanded >= 0) this.flyLanded += dt;
-    let k = easeOut(this.flyT / FLY_OUT);
-    if (this.flyLanded > FLY_HOLD) k *= 1 - easeOut((this.flyLanded - FLY_HOLD) / FLY_BACK);
+    let k = easeInOut(this.flyT / FLY_OUT);
+    if (this.flyLanded > FLY_HOLD) k *= 1 - easeInOut((this.flyLanded - FLY_HOLD) / FLY_BACK);
     const done = this.flyLanded > FLY_HOLD + FLY_BACK;
     const player = ctx.race.player;
     if (done || !player) {
@@ -687,9 +695,16 @@ export class HUD implements System {
       x = clamp((_fly.x * 0.5 + 0.5) * vw, vw * 0.15, vw * 0.85);
       y = clamp((-_fly.y * 0.5 + 0.5) * vh, vh * 0.16, vh * 0.7);
     }
+    // Follow the kart through a low-pass, not frame by frame: the projected
+    // point shakes with the suspension and the camera, and a HUD box that
+    // shakes with it reads as the whole screen twitching.
+    if (Number.isNaN(this.flyX)) { this.flyX = x; this.flyY = y; }
+    const f = 1 - Math.exp(-FLY_FOLLOW * dt);
+    this.flyX += (x - this.flyX) * f;
+    this.flyY += (y - this.flyY) * f;
     const h = this.flyHome;
-    const dx = ((x - h.x) * k) / h.s;
-    const dy = ((y - h.y) * k) / h.s;
+    const dx = ((this.flyX - h.x) * k) / h.s;
+    const dy = ((this.flyY - h.y) * k) / h.s;
     this.itemWrap.classList.add('flying');
     setStyle(this.itemWrap, 'translate', `${dx.toFixed(1)}px ${dy.toFixed(1)}px`);
     setStyle(this.itemWrap, 'scale', (1 + FLY_SCALE * k).toFixed(3));
