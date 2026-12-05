@@ -2392,16 +2392,19 @@ function buildBoostPads(track: Track, lib: MatLib, root: THREE.Group) {
   const mat = lib.get('boost-pad', () => boostMaterial()) as THREE.MeshStandardMaterial;
   const mesh = new THREE.Mesh(finish(b), mat);
   // Kartmates: the chevrons must point the way you're driving. The road is
-  // built once, forwards, and the baked chevrons point toward decreasing v
-  // (backwards on Sunset Bay), so flip v for the forward course and leave it
-  // for Sunrise Point. Checked per draw: the course can change between races.
+  // built once, forwards (v increases along the as-built direction). The
+  // shared pad maps are CanvasTextures (flipY), so their chevrons point toward
+  // +v: right for Sunset Bay as-is, backwards for the reversed Sunrise Point,
+  // which therefore flips. The DataTexture fallback (no flipY) is the other
+  // way round. Checked per draw: the course can change between races.
   // EVERY map must flip together: the shared pad material carries the
   // glowing chevrons in a separate emissiveMap (plus normal/roughness), and
   // flipping only `map` left the glow pointing the other way, so each pad
   // showed arrows both ways.
   mesh.onBeforeRender = () => {
-    const want = track.reversed ? 1 : -1;
     const m = mat as THREE.MeshStandardMaterial;
+    const base = m.map && !m.map.flipY ? -1 : 1;
+    const want = (track.reversed ? -1 : 1) * base;
     for (const tex of [m.map, m.emissiveMap, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap, m.bumpMap]) {
       if (tex && tex.repeat.y !== want) tex.repeat.y = want;
     }

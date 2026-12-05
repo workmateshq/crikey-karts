@@ -833,6 +833,8 @@ interface Proj {
   scale: number;
   targetId: number;
   homing: boolean;
+  /** Kartmates: >0 while a hub cap is flying off the circuit (seconds) */
+  flying: number;
   mesh: THREE.Mesh;
 }
 
@@ -920,7 +922,7 @@ export class Projectiles {
         index: i,
         kind: ItemKind.None, state: PState.Free, owner: -1, ownerLock: 0,
         pos: new THREE.Vector3(), vel: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0),
-        life: 0, bounces: 0, hintT: 0, spin: 0, scale: 1,
+        life: 0, bounces: 0, hintT: 0, spin: 0, scale: 1, flying: 0,
         targetId: -1, homing: false, mesh,
       });
     }
@@ -1044,6 +1046,7 @@ export class Projectiles {
     p.bounces = 0;
     p.hintT = owner.t;
     p.spin = 0;
+    p.flying = 0;
     p.scale = 0.001;              // pops up to full size, never appears from nothing
     p.targetId = targetId;
     // Guidance is on for every red shell, target or no target — see
@@ -1248,6 +1251,19 @@ export class Projectiles {
   private stepLive(ctx: Ctx, p: Proj, dt: number, karts: readonly IKart[]): boolean {
     const track = ctx.track;
 
+    // Kartmates: a hub cap that clipped a barrier sails off over it, tumbling,
+    // instead of being held to the road like the karts are. No walls, no track
+    // hugging, no hits — it is leaving.
+    if (p.flying > 0) {
+      p.flying += dt;
+      p.vel.y -= BOMB_GRAVITY * 0.55 * dt;
+      p.pos.addScaledVector(p.vel, dt);
+      p.spin += dt * 9;
+      p.up.set(Math.sin(p.flying * 7) * 0.9, 1, Math.cos(p.flying * 5) * 0.5).normalize();
+      if (p.flying > 2.4) return this.sink(p);
+      return true;
+    }
+
     if (p.kind === ItemKind.Bomb) {
       p.vel.y -= BOMB_GRAVITY * dt;
     } else if (p.homing) {
@@ -1292,13 +1308,27 @@ export class Projectiles {
       p.pos.y += (floor - p.pos.y) * Math.min(1, dt * 14);
       p.vel.y = 0;
       if (probe.surface === Surface.Water) return this.sink(p);
-      // a shell that has wandered far off the circuit is not coming back
-      if (probe.edgeRatio > 3.2) return this.sink(p);
+      // Kartmates: a hub cap that runs off the edge of the circuit (no barrier
+      // there) launches off it rather than vanishing or crawling the verge.
+      if (probe.edgeRatio > 1.25) {
+        p.vel.y = 3.5 + Math.hypot(p.vel.x, p.vel.z) * 0.1;
+        p.flying = 1e-3;
+        return true;
+      }
     }
 
     // --- walls --------------------------------------------------------------
     if (p.kind !== ItemKind.Banana) {
       const hit = track.collideWalls(p.pos, SHELL_R + 0.15, p.hintT);
+      if (hit && (p.kind === ItemKind.GreenShell || p.kind === ItemKind.RedShell)) {
+        // Hub caps go OVER the barrier: keep the horizontal speed, kick it
+        // upward and let it fly off the circuit (see `flying` above).
+        const sp = Math.hypot(p.vel.x, p.vel.z);
+        p.vel.y = 4.5 + sp * 0.12;
+        p.pos.y += 0.25;
+        p.flying = 1e-3;
+        return true;
+      }
       if (hit) {
         p.pos.add(hit.push);
         const vn = p.vel.dot(hit.normal);

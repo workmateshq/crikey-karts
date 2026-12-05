@@ -1938,6 +1938,10 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
 /* Rebuilt rows (a straggler crossed and the board reordered) must not re-deal
    the whole entrance animation — the board is already on screen and being read. */
 .kr-screen.on .kr-standings.settled .kr-row { animation: none; }
+/* ...but the base row is opacity 0 (the entrance animation fades it in), so a
+   settled row with no animation must be made visible explicitly — without
+   this the whole board vanished the moment the next racer finished. */
+.kr-standings.settled .kr-row { opacity: 1; }
 @keyframes kr-rowIn {
   0%   { opacity: 0; transform: translateX(-3vmin) scale(0.97); }
   100% { opacity: 1; transform: translateX(0) scale(1); }
