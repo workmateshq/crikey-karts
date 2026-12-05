@@ -1122,6 +1122,11 @@ export class Audio implements System {
       const k = this.voiceKarts[i];
       const v = this.voices[i];
       const isPlayer = k.isPlayer;
+      // Crikey Karts: race over — no engines, tyres or motors, just the music
+      if (this.resultsMix) {
+        v.mute(now);
+        continue;
+      }
       // Rivals refresh at 20 Hz with a longer smoothing constant: inaudible,
       // and it keeps param-event traffic to roughly a third.
       if (!isPlayer && (frame + i) % 3 !== 0) continue;
@@ -1251,11 +1256,12 @@ export class Audio implements System {
       music.setDuck(paused);
       // Once the player crosses the line, the song takes over: it swells up and
       // the engine bed steps back so the results are scored, not idled over.
-      const results = state === RaceState.Results || (state === RaceState.Finished && !!player?.finished);
+      // (Crikey Karts: as soon as YOU finish, even with rivals still lapping.)
+      const results = state === RaceState.Results || !!player?.finished;
       music.setResults(results);
       if (results !== this.resultsMix) {
         this.resultsMix = results;
-        this.synth?.glide(this.synth.engine.gain, results ? 0.09 : 0.31, results ? 1.0 : 0.4, now);
+        this.synth?.glide(this.synth.engine.gain, results ? EPS : 0.31, results ? 0.6 : 0.4, now);
       }
       const laps = race?.totalLaps ?? 3;
       music.setFinalLap(
@@ -1296,6 +1302,9 @@ export class Audio implements System {
   private onEvent(e: GameEvent) {
     const s = this.synth;
     if (!s || s.ctx.state !== 'running') return;
+    // Race over: kart one-shots (bumps, boosts, items…) stay quiet; menus and
+    // the finish fanfare/announcer still play.
+    if (this.resultsMix && e.type !== 'ui' && e.type !== 'finish' && e.type !== 'countdown') return;
     switch (e.type) {
       case 'drift-spark': {
         const d = this.dest(e.kart);

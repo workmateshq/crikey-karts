@@ -36,24 +36,6 @@ function logoImg(parent: HTMLElement, cls: string) {
 }
 
 /**
- * Little cartoon Dundee hat perched on each lobby avatar: leather crown with a
- * centre pinch, a snakeskin band with croc teeth, and a brim curled up at the
- * sides. Inline SVG so it inherits nothing and costs no request.
- */
-const DUNDEE_HAT_SVG = `<svg class="km-hat" viewBox="0 0 120 64" aria-hidden="true">
-  <g stroke="#2a1709" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M25 42 C24 15 40 5 60 5 C80 5 96 15 95 42 Z" fill="#7a4a29"/>
-    <path d="M60 9 C55 18 55 27 60 36" fill="none" stroke="#4a2a14" stroke-width="2.5"/>
-    <path d="M41 13 C36 20 35 26 36 30" fill="none" stroke="#a46a3f" stroke-width="2.5" opacity="0.8"/>
-    <path d="M25 31 Q60 38 95 31 L96 48 Q60 55 24 48 Z" fill="#3a2414"/>
-    <path d="M31 42 L34 35.5 L37 43 M42 44 L45 37 L48 44.8 M53 45.4 L56 38.2 L59 45.8 M61 45.8 L64 38.4 L67 45.4 M72 44.8 L75 37.6 L78 44.2 M83 43.4 L86 36.4 L89 42.4"
-      fill="#f6eedc" stroke="#2a1709" stroke-width="1.6"/>
-    <path d="M3 37 C14 47 32 50 60 50 C88 50 106 47 117 37 C114 50 96 60 60 60 C24 60 6 50 3 37 Z" fill="#8a5631"/>
-    <path d="M14 47 C30 54 90 54 106 47" fill="none" stroke="#5e381c" stroke-width="2" stroke-dasharray="3 4"/>
-  </g>
-</svg>`;
-
-/**
  * An embedding app's ?group=<id> (any length or characters) as a 4-letter room
  * code. Same hash and letters (no I or O) as Among Mates / Pacmates /
  * Roast Royale, so a Workmates space maps to the same code in all of them.
@@ -806,7 +788,6 @@ export class Menus {
         const who = mp.rosterName(i);
         img.src = avatarUrl(who);
         av.appendChild(img);
-        av.insertAdjacentHTML('beforeend', DUNDEE_HAT_SVG);
         el('div', 'km-slot-name', slot, who);
         const tags = [p.id === mp.myId ? 'You' : '', p.id === l.hostId ? 'Host' : '', p.ready ? 'Ready' : ''].filter(Boolean).join(' · ');
         el('div', 'km-slot-tag', slot, tags);
