@@ -36,6 +36,8 @@ export interface LobbyPayload {
   hostId: string;
   phase: 'lobby' | 'race';
   players: RoomPlayer[];
+  /** circuit the host has picked: 'sunset' | 'sunrise' */
+  track: string;
 }
 export type Msg = { type: string; [k: string]: unknown };
 
@@ -48,6 +50,7 @@ export class GameRoom {
   readonly code: string;
   hostId = '';
   phase: 'lobby' | 'race' = 'lobby';
+  track = 'sunset';
   private players = new Map<string, RoomPlayer>();
   private order: string[] = [];
   private hooks: Hooks;
@@ -105,6 +108,11 @@ export class GameRoom {
         this.players.get(id)!.ready = !!msg.on;
         this.broadcastLobby();
         return;
+      case 'track': // host picks the circuit in the lobby
+        if (id !== this.hostId || typeof msg.id !== 'string' || this.phase !== 'lobby') return;
+        this.track = msg.id === 'sunrise' ? 'sunrise' : 'sunset';
+        this.broadcastLobby();
+        return;
       case 'go':
       case 'lobby':
         if (id !== this.hostId) return;
@@ -122,6 +130,7 @@ export class GameRoom {
       roomCode: this.code,
       hostId: this.hostId,
       phase: this.phase,
+      track: this.track,
       players: this.order.map((id) => ({ ...this.players.get(id)! })),
     };
   }

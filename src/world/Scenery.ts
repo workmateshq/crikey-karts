@@ -3535,6 +3535,10 @@ export class Scenery implements System {
       this.claim(_p2, 3.4);
     }
 
+    // Kartmates: no bunting swag under the beam; the sagging rope across the
+    // start line read as a droopy washing line. The bare gantry stays.
+    if (Scenery.NO_ARCH_BUNTING) { if (!hero) return; }
+    else {
     // Bunting swag hung between the uprights, under the beam. It crosses the
     // upper frame edge from wherever you look at the arch.
     const ay = _p.y - 0.3;
@@ -3555,6 +3559,7 @@ export class Scenery implements System {
         wind: new THREE.Vector4(rng() * 100, 0, 0, 0),
         lod: 0,
       });
+    }
     }
 
     if (!hero) return;
@@ -3728,6 +3733,7 @@ export class Scenery implements System {
   private signSeq = 0;
   private static readonly NO_SIGNS = true;
   private static readonly NO_MARSHALS = true;
+  private static readonly NO_ARCH_BUNTING = true;
 
   /**
    * Corner chevrons: a board every few metres along the OUTSIDE of each real
@@ -5323,11 +5329,28 @@ export class Scenery implements System {
 
 /** Board face 1.5 x 0.75 m at 1.05 m, its backing and two legs; the face sits proud of the backing. */
 function chevronGeo(): { face: THREE.BufferGeometry; frame: THREE.BufferGeometry } {
-  const face = new THREE.PlaneGeometry(1.5, 0.75);
-  face.translate(0, 1.05, 0.026);
+  // Front face for Sunset Bay, back face for Sunrise Point (the same corner
+  // driven the other way). The board stands on the outside of the corner in
+  // both directions, so the back carries the arrows mirrored: seen from behind
+  // they point the other way round, which is into the turn again.
+  const front = new THREE.PlaneGeometry(1.5, 0.75).toNonIndexed();
+  front.translate(0, 1.05, 0.026);
+  const back = new THREE.PlaneGeometry(1.5, 0.75).toNonIndexed();
+  const buv = back.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < buv.count; i++) buv.setX(i, 1 - buv.getX(i));
+  back.rotateY(Math.PI);
+  back.translate(0, 1.05, -0.026);
+  const face = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'uv']) {
+    const a = front.getAttribute(name), b = back.getAttribute(name);
+    const arr = new Float32Array(a.array.length + b.array.length);
+    arr.set(a.array as Float32Array, 0);
+    arr.set(b.array as Float32Array, a.array.length);
+    face.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
+  }
   const acc = new GeoAccum();
   acc.add(bevelBox(1.58, 0.83, 0.05, 0.012, 2), trs(0, 1.05, 0, 0), new THREE.Color(0.16, 0.17, 0.2));
-  for (const x of [-0.5, 0.5]) acc.add(bevelBox(0.07, 0.7, 0.07, 0.012, 2), trs(x, 0.35, -0.04, 0), new THREE.Color(0.55, 0.57, 0.6));
+  for (const x of [-0.5, 0.5]) acc.add(bevelBox(0.07, 0.66, 0.045, 0.012, 2), trs(x, 0.33, 0, 0), new THREE.Color(0.55, 0.57, 0.6));
   return { face, frame: acc.build()! };
 }
 

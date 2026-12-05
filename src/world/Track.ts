@@ -71,6 +71,29 @@ export class Track implements ITrack {
    */
   readonly corners: readonly Corner[];
 
+  /**
+   * Kartmates: "Sunrise Point" is this circuit driven the other way round.
+   *
+   * The world (road mesh, scenery, terrain) is built once, forwards, at load.
+   * Flipping this afterwards changes only what the RACE sees: `sample`,
+   * `probe` and `collideWalls` answer in the reversed frame — t runs 1 → 0,
+   * tangent and right-hand binormal point the other way, lateral flips sign —
+   * and the grid is rebuilt on the other side of the line. Anything that
+   * bakes a table from the track (the AI line, the kart corner table) watches
+   * `version` and rebakes when it moves.
+   */
+  reversed = false;
+  /** bumped on every direction change, for caches baked from `sample` */
+  version = 0;
+
+  setReversed(on: boolean) {
+    if (on === this.reversed) return;
+    this.reversed = on;
+    this.version++;
+    this.startGrid.length = 0;
+    this.buildStartGrid();
+  }
+
   // --- macro heightfield of the surrounding land -------------------------
   hmX0 = 0; hmZ0 = 0; hmCell = 6; hmW = 0; hmH = 0;
   hm: Float32Array = null!;
@@ -152,6 +175,19 @@ export class Track implements ITrack {
 
   /** `out` is a non-interface convenience: pass a scratch to avoid garbage. */
   sample(t: number, out?: TrackSample): TrackSample {
+    if (!this.reversed) return this.sampleF(t, out);
+    t = t - Math.floor(t);
+    const s = this.sampleF(1 - t, out);
+    s.tangent.negate();
+    s.binormal.negate();
+    s.bank = -s.bank;
+    s.t = t;
+    s.distance = t * this.cl.length;
+    return s;
+  }
+
+  /** the forward (as-built) frame, whatever `reversed` says */
+  private sampleF(t: number, out?: TrackSample): TrackSample {
     const cl = this.cl, n = cl.count;
     t = t - Math.floor(t);
     const f = t * n;
@@ -488,6 +524,14 @@ export class Track implements ITrack {
   // =======================================================================
 
   probe(p: THREE.Vector3, hintT: number): SurfaceProbe {
+    if (!this.reversed) return this.probeF(p, hintT);
+    const o = this.probeF(p, hintT >= 0 ? 1 - (hintT - Math.floor(hintT)) : hintT);
+    o.t = o.t > 0 ? 1 - o.t : 0;
+    o.lateral = -o.lateral;
+    return o;
+  }
+
+  private probeF(p: THREE.Vector3, hintT: number): SurfaceProbe {
     const cl = this.cl;
     let i = this.findStation(p.x, p.z, hintT);
     this.probeAt = (this.probeAt + 1) & 15;
@@ -588,6 +632,7 @@ export class Track implements ITrack {
 
   collideWalls(p: THREE.Vector3, radius: number, hintT: number) {
     const cl = this.cl;
+    if (this.reversed && hintT >= 0) hintT = 1 - (hintT - Math.floor(hintT));
     const i = this.findStation(p.x, p.z, hintT);
     const dx = p.x - cl.px[i], dy = p.y - cl.py[i], dz = p.z - cl.pz[i];
     const L = dx * cl.hx[i] + dy * cl.hy[i] + dz * cl.hz[i];
@@ -753,16 +798,19 @@ export class Track implements ITrack {
     const tmp = makeSample();
     for (let k = 0; k < 8; k++) {
       const { back, lat: rawLat } = gridSlot(k);
+      // `d` is in the race's frame; the station and the lateral below are in
+      // the as-built frame, so they are mirrored when the circuit runs reversed.
       const d = ((-back % cl.length) + cl.length) % cl.length;
       const s = this.sampleByDistance(d, tmp);
-      const i = Math.round((d / cl.length) * cl.count) % cl.count;
+      const dF = this.reversed ? (cl.length - d) % cl.length : d;
+      const i = Math.round((dF / cl.length) * cl.count) % cl.count;
       // 1.6 m of kart half-width plus a metre of margin has to fit inside the
       // road proper; the start straight carries 8.8 m so this never bites, but
       // it is the guard that stops a future width edit clipping karts into kerbs
       const room = Math.max(1.2, cl.half[i] - 2.6);
       const lat = Math.sign(rawLat) * Math.min(GRID_LAT, room);
       const pos = new THREE.Vector3();
-      this.crossPoint(i, lat, pos);
+      this.crossPoint(i, this.reversed ? -lat : lat, pos);
       pos.y += 0.45;
       this.startGrid.push({ pos, yaw: Math.atan2(s.tangent.x, s.tangent.z) });
     }

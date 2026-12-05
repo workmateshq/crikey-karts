@@ -63,6 +63,16 @@ const COUNTDOWN = 4.4;
 const OOB_LIMIT = 1.5;
 /** seconds motionless before we assume you are wedged in something */
 const STUCK_LIMIT = 4.5;
+/**
+ * Kartmates: seconds beached at the side of the road before a respawn. The
+ * motionless check above never fires on a kart grinding along the edge wall or
+ * crawling round on the verge, because it is moving — just not getting
+ * anywhere. This one asks "past the road edge, and the lap distance barely
+ * moving?" instead.
+ */
+const SIDE_LIMIT = 3.0;
+/** lap progress below this (m/s along the track) counts as getting nowhere */
+const SIDE_PROGRESS = 2.0;
 /** height the respawn crane drops you from */
 const DROP_HEIGHT = 2.8;
 /** throttle held for less than this at GO earns a rocket start */
@@ -114,6 +124,10 @@ interface Progress {
   wrongT: number;
   badT: number;
   stuckT: number;
+  /** seconds off the road edge without making progress */
+  sideT: number;
+  /** lap distance last frame, metres, for the progress rate */
+  lastD: number;
   /** no-throttle hold after a drop */
   respawnT: number;
   /** how long the throttle has been held during the countdown */
@@ -235,7 +249,7 @@ export class Race implements IRace {
       this.karts.push(k);
       this.prog.push({
         lapIndex: -1, cp: 0, lapStart: 0, best: Infinity, finishOrder: 0, finishTime: 0,
-        wrongT: 0, badT: 0, stuckT: 0, respawnT: 0, hold: 0, effort: 0,
+        wrongT: 0, badT: 0, stuckT: 0, sideT: 0, lastD: NaN, respawnT: 0, hold: 0, effort: 0,
       });
       this.standings.push(k);
       this.cmds.push({ steer: 0, throttle: 0, brake: 0, drift: false });
@@ -381,7 +395,8 @@ export class Race implements IRace {
       p.best = Infinity;
       p.finishOrder = 0;
       p.finishTime = 0;
-      p.wrongT = p.badT = p.stuckT = p.respawnT = p.hold = p.effort = 0;
+      p.wrongT = p.badT = p.stuckT = p.sideT = p.respawnT = p.hold = p.effort = 0;
+      p.lastD = NaN;
       this.standings[i] = k;
     }
     this.updateProgress();
@@ -799,7 +814,17 @@ export class Race implements IRace {
       const crawling = p.effort > 0.15 && Math.abs(k.forwardSpeed) < 0.7 && k.stunTime <= 0;
       p.stuckT = crawling ? p.stuckT + dt : 0;
 
-      if (p.badT > OOB_LIMIT || p.stuckT > STUCK_LIMIT) this.respawn(ctx, k, p);
+      // Beached at the roadside: past the road edge (on the kerb, the verge or
+      // against the edge wall) and the lap distance hardly moving.
+      const L = ctx.track.length;
+      const dist = (k.lap + k.t) * L;
+      const rate = Number.isFinite(p.lastD) && dt > 0 ? (dist - p.lastD) / dt : Infinity;
+      p.lastD = dist;
+      const edge = ctx.track.probe(k.position, k.t).edgeRatio;
+      const beached = edge > 1.0 && p.effort > 0.15 && Math.abs(rate) < L * 0.5 && rate < SIDE_PROGRESS && k.stunTime <= 0;
+      p.sideT = beached ? p.sideT + dt : Math.max(0, p.sideT - dt * 2);
+
+      if (p.badT > OOB_LIMIT || p.stuckT > STUCK_LIMIT || p.sideT > SIDE_LIMIT) this.respawn(ctx, k, p);
     }
   }
 
@@ -828,6 +853,8 @@ export class Race implements IRace {
     k.invulnTime = 1.9;
     p.badT = 0;
     p.stuckT = 0;
+    p.sideT = 0;
+    p.lastD = NaN;
     p.respawnT = 0.55;
     ctx.bus.emit({ type: 'ui', name: k.isPlayer ? 'respawn' : 'respawn-rival' });
   }

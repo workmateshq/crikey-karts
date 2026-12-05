@@ -162,6 +162,9 @@ function setPair(p: Pair, v: string) { setText(p[0], v); setText(p[1], v); }
 
 export class HUD implements System {
   private root!: HTMLDivElement;
+  private wrongEl!: HTMLDivElement;
+  private relLbl!: HTMLSpanElement;
+  private wrongOn = false;
   private hud!: HTMLDivElement;
   private minimap!: Minimap;
   private menus!: Menus;
@@ -301,6 +304,10 @@ export class HUD implements System {
     this.root = el('div', 'kr', host);
 
     this.vig = el('div', 'kr-vig', this.root);
+    // Kartmates: the race has always known when you are going the wrong way
+    // (Race.wrongWay); nothing was showing it.
+    this.wrongEl = el('div', 'km-wrong', this.root);
+    el('div', 'km-wrong-text', this.wrongEl, 'Wrong way');
     this.boostEl = el('div', 'kr-boost', this.root);
     this.driftEl = el('div', 'kr-drift', this.root);
 
@@ -461,6 +468,8 @@ export class HUD implements System {
     // empty cell reading "GRID"), so the player had to re-read it rather than
     // glance at it.
     this.relRow = el('div', 'kr-rel none', this.posWrap);
+    // Kartmates: say WHO this is. Bare, it read as your own name plate.
+    this.relLbl = el('span', 'kr-rel-lbl', this.relRow, '');
     this.relChip = el('span', 'kr-rel-c', this.relRow);
     this.relName = el('span', 'kr-rel-n', this.relRow, 'Grid');
     this.relVal = el('span', 'kr-rel-v', this.relRow, '—');
@@ -903,6 +912,13 @@ export class HUD implements System {
       this.updateRival(ctx, place, counting);
     }
 
+    // --- wrong way ---------------------------------------------------------
+    const wrong = !!(ctx.race as { wrongWay?: boolean }).wrongWay && ctx.race.state === RaceState.Racing;
+    if (wrong !== this.wrongOn) {
+      this.wrongOn = wrong;
+      this.wrongEl.classList.toggle('on', wrong);
+    }
+
     // --- item --------------------------------------------------------------
     this.updateItem(ctx, dt);
 
@@ -1182,6 +1198,7 @@ export class HUD implements System {
       if (karts[i] !== player && (karts[i].place | 0) === want) { other = karts[i]; otherIdx = i; break; }
     }
 
+    setText(this.relLbl, !other ? '' : place === 1 ? 'Holding off' : 'Chasing');
     if (!other) {
       this.setRelState('none');
       setText(this.relName, 'Solo');

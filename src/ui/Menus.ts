@@ -15,6 +15,7 @@ import { el, formatClock, ordinalSuffix, cssColor, clamp } from './uiUtil';
 import { ControlsMenu } from './ControlsMenu';
 import { mp, avatarUrl } from '../net/Multiplayer';
 import type { Race } from '../game/Race';
+import { TRACKS, applyTrack, savedTrack, saveTrack, type TrackId } from '../game/Tracks';
 
 export type ScreenName = 'none' | 'title' | 'select' | 'lobby' | 'pause' | 'results';
 
@@ -102,6 +103,10 @@ export class Menus {
   private lobbySlots!: HTMLDivElement;
   private lobbyNote!: HTMLDivElement;
   private lobbyStart!: HTMLDivElement;
+  /** circuit for solo races (online, the room's host picks) */
+  private soloTrack: TrackId = savedTrack();
+  private selectTracks!: (id: TrackId, enabled: boolean) => void;
+  private lobbyTracks!: (id: TrackId, enabled: boolean) => void;
   private lobbyCopy!: HTMLDivElement;
   private lobbyKey = '';
   private pauseBadge!: HTMLDivElement;
@@ -365,6 +370,7 @@ export class Menus {
     // highlight, and every race was driven in kart 0 whatever was clicked.
     ctx.race.selectKart(this.selected);
     mp.applySoloName(this.selected);
+    applyTrack(ctx, this.soloTrack);   // before reset: it grids for the direction
     ctx.race.reset();
   }
 
@@ -439,11 +445,42 @@ export class Menus {
     }
   }
 
+  /**
+   * Two-up circuit picker. Returns a sync function: which one is lit, and
+   * whether this player may change it (online, only the host can).
+   */
+  private trackPicker(parent: HTMLElement, onPick: (id: TrackId) => void) {
+    const row = el('div', 'km-tracks kr-stage', parent);
+    const opts = TRACKS.map((t) => {
+      const o = el('div', 'km-track', row);
+      o.dataset.track = t.id;
+      el('div', 'km-track-name', o, t.name);
+      el('div', 'km-track-blurb', o, t.blurb);
+      o.onclick = (e) => {
+        e.stopPropagation();
+        if (row.classList.contains('locked')) return;
+        onPick(t.id);
+        this.ui('move');
+      };
+      return o;
+    });
+    return (id: TrackId, enabled: boolean) => {
+      row.classList.toggle('locked', !enabled);
+      opts.forEach((o) => o.classList.toggle('on', o.dataset.track === id));
+    };
+  }
+
   private buildSelect() {
     const s = this.makeScreen('kr-s-select');
     const inner = s.firstElementChild as HTMLDivElement;
     const head = el('div', 'kr-stage', inner);
     el('div', 'kr-title kr-gold', head, 'Choose your racer');
+    this.selectTracks = this.trackPicker(inner, (id) => {
+      this.soloTrack = id;
+      saveTrack(id);
+      this.selectTracks(id, true);
+    });
+    this.selectTracks(this.soloTrack, true);
     this.rosterEl = el('div', 'kr-roster kr-stage', inner);
     const go = el('div', 'kr-menu-list kr-stage', inner);
     const btn = el('div', 'kr-btn sel', go, 'Start race');
@@ -710,6 +747,7 @@ export class Menus {
         setTimeout(() => { this.lobbyCopy.textContent = 'Copy invite link'; }, 1600);
       });
     };
+    this.lobbyTracks = this.trackPicker(inner, (id) => mp.setTrack(id));
     this.lobbySlots = el('div', 'km-slots kr-stage', inner);
     this.lobbyNote = el('div', 'km-note kr-stage', inner);
     const list = el('div', 'km-row kr-stage', inner);
@@ -751,6 +789,7 @@ export class Menus {
     this.syncButtons();
 
     if (!l) return;
+    this.lobbyTracks(mp.track, host && l.phase === 'lobby');
     this.lobbyCode.textContent = l.roomCode;
     this.lobbyCode.classList.toggle('km-code-long', l.roomCode.length > 6);
     this.lobbyStart.textContent = mp.ready ? `Waiting ${nReady}/${nAll}` : 'Start race';

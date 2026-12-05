@@ -1216,8 +1216,13 @@ export class AIField {
   private assists = new Map<number, number>();
   private hazards: readonly HazardLike[] = [];
 
+  private track: ITrack | null = null;
+  private lineVer = 0;
+
   init(ctx: Ctx, karts: readonly IKart[]) {
+    this.track = ctx.track;
     this.line.build(ctx.track);
+    this.lineVer = (ctx.track as { version?: number }).version ?? 0;
     for (const k of karts) {
       this.drivers.set(k.id, new AIDriver(k, this.line, k.id + 1));
       this.bands.set(k.id, 1);
@@ -1234,6 +1239,12 @@ export class AIField {
   }
 
   reset() {
+    // Sunrise Point drives the circuit backwards: rebake the line for it.
+    const v = (this.track as { version?: number } | null)?.version ?? 0;
+    if (this.track && v !== this.lineVer) {
+      this.line.build(this.track);
+      this.lineVer = v;
+    }
     for (const d of this.drivers.values()) d.reset();
     for (const key of this.bands.keys()) {
       this.bands.set(key, 1);

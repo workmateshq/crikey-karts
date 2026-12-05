@@ -2472,3 +2472,63 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
 .km-logo-sm { margin-bottom: 1.4vmin; }
 /* pressed Start race, waiting on the others */
 .kr-btn.km-waiting { filter: saturate(0.6); opacity: 0.85; }
+
+/* circuit picker: select screen (solo) and lobby (host picks, guests see it) */
+.km-tracks { display: flex; gap: 1.2vmin; justify-content: center; margin: 0.6vmin 0 1.6vmin; }
+.km-track {
+  min-width: 22vmin;
+  padding: 1vmin 2vmin;
+  border-radius: 1.4vmin;
+  background: rgba(14, 30, 58, 0.62);
+  border: 0.25vmin solid rgba(120, 180, 255, 0.22);
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+.km-track:hover { border-color: rgba(140, 200, 255, 0.55); }
+.km-track.on { background: rgba(46, 120, 220, 0.55); border-color: #8fd0ff; box-shadow: 0 0 2vmin rgba(80, 170, 255, 0.35); }
+.km-track-name { font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; font-size: 1.9vmin; color: #fff; }
+.km-track-blurb { font-size: 1.3vmin; opacity: 0.72; margin-top: 0.3vmin; color: #dbe9ff; }
+.km-tracks.locked .km-track { cursor: default; }
+.km-tracks.locked .km-track:not(.on) { opacity: 0.4; }
+.km-tracks.locked .km-track:hover:not(.on) { border-color: rgba(120, 180, 255, 0.22); }
+
+/* WRONG WAY: flashes and pulses until you are pointing down the track again */
+.km-wrong {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none; opacity: 0; visibility: hidden;
+  z-index: 6;
+}
+.km-wrong.on { visibility: visible; animation: km-wrong-flash 0.5s steps(1, end) infinite; }
+.km-wrong::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at center, rgba(220, 30, 40, 0.0) 35%, rgba(220, 30, 40, 0.38) 100%);
+}
+.km-wrong-text {
+  position: relative;
+  padding: 1.6vmin 5vmin;
+  border-radius: 2vmin;
+  background: rgba(200, 20, 34, 0.88);
+  border: 0.5vmin solid #fff;
+  color: #fff;
+  font-weight: 900; text-transform: uppercase; letter-spacing: 0.12em;
+  font-size: 9vmin; line-height: 1;
+  text-shadow: 0 0.5vmin 0 rgba(90, 0, 10, 0.6);
+  box-shadow: 0 0 6vmin rgba(255, 40, 50, 0.7);
+}
+.km-wrong.on .km-wrong-text { animation: km-wrong-pulse 0.5s ease-in-out infinite alternate; }
+@keyframes km-wrong-flash { 0% { opacity: 1; } 70% { opacity: 0.35; } }
+@keyframes km-wrong-pulse { from { transform: scale(0.94); } to { transform: scale(1.08); } }
+
+/* caption over the rival row: "Chasing" / "Holding off" */
+.kr-rel-lbl {
+  grid-column: 1 / -1;
+  margin-bottom: -0.35em;
+  font-size: 0.62em;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255, 228, 196, 0.55);
+}
+.kr-rel-lbl:empty { display: none; }

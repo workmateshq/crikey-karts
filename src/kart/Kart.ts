@@ -342,6 +342,9 @@ const DRIFT_STRAIGHT_BAIL = 1.0;
 
 let cornerTable: Float32Array | null = null;
 let cornerTableFor: ITrack | null = null;
+/** the track's `version` the table was baked at; Sunrise Point flips it */
+let cornerTableVer = -1;
+const trackVer = (t: ITrack) => (t as { version?: number }).version ?? 0;
 
 function buildCornerTable(track: ITrack) {
   const n = CORNER_BINS;
@@ -376,11 +379,12 @@ function buildCornerTable(track: ITrack) {
   }
   cornerTable = out;
   cornerTableFor = track;
+  cornerTableVer = trackVer(track);
 }
 
 /** 0 on a straight, 1 in a corner, ramped across the window between. */
 function cornerFactor(track: ITrack, t: number): number {
-  if (cornerTableFor !== track || !cornerTable) buildCornerTable(track);
+  if (cornerTableFor !== track || !cornerTable || cornerTableVer !== trackVer(track)) buildCornerTable(track);
   const tbl = cornerTable!;
   const n = tbl.length;
   let i = Math.floor((t - Math.floor(t)) * n);

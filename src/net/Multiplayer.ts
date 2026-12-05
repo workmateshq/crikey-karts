@@ -27,6 +27,7 @@ import type { Kart } from '../kart/Kart';
 import type { Race, RaceNet } from '../game/Race';
 import { Net, normaliseRoomName } from './Net';
 import { MAX_PLAYERS, cleanName, type LobbyPayload, type RoomPlayer } from './Room';
+import { applyTrack, trackDef, type TrackId } from '../game/Tracks';
 
 /** poses per second each owner sends */
 const SEND_HZ = 15;
@@ -96,7 +97,7 @@ export class Multiplayer implements System, RaceNet {
   constructor() {
     this.net.on('status', (s: string) => { this.status = s; this.onChange(); });
     this.net.on('lobbyUpdate', (l: LobbyPayload) => this.onLobby(l));
-    this.net.on('go', (m: { lineup: RoomPlayer[] }) => this.startRace(m.lineup));
+    this.net.on('go', (m: { lineup: RoomPlayer[]; track?: string }) => this.startRace(m.lineup, m.track));
     this.net.on('lobby', () => this.toLobby());
     this.net.on('pose', (m: { p: Pose }) => this.onGuestPose(m.p));
     this.net.on('poses', (m: { list: Pose[] }) => m.list.forEach((p) => this.ingest(p)));
@@ -120,7 +121,10 @@ export class Multiplayer implements System, RaceNet {
     this.race = race;
   }
 
-  init(_ctx: Ctx) {
+  private ctx!: Ctx;
+
+  init(ctx: Ctx) {
+    this.ctx = ctx;
     this.origNames = this.race.karts.map((k) => k.stats.name);
     // A kart someone else owns can still be hit by an item flying in THIS
     // browser. Apply it here for the look of it, and send it to the owner, who
@@ -268,8 +272,18 @@ export class Multiplayer implements System, RaceNet {
   hostStart() {
     if (!this.isHost || !this.lobby) return;
     const lineup = this.lobby.players.slice(0, MAX_PLAYERS);
-    this.net.send({ type: 'go', lineup });
-    this.startRace(lineup);
+    const track = this.lobby.track;
+    this.net.send({ type: 'go', lineup, track });
+    this.startRace(lineup, track);
+  }
+
+  /** the circuit this room will race next */
+  get track(): TrackId { return trackDef(this.lobby?.track).id; }
+
+  /** host: pick the circuit (everyone's lobby shows it) */
+  setTrack(id: TrackId) {
+    if (!this.isHost || !this.lobby) return;
+    this.net.send({ type: 'track', id });
   }
 
   /** host: everyone back to the lobby */
@@ -329,7 +343,9 @@ export class Multiplayer implements System, RaceNet {
     return (this.firstKart + j) % n;
   }
 
-  private startRace(lineup: RoomPlayer[]) {
+  private startRace(lineup: RoomPlayer[], track?: string) {
+    // Before the reset below: it grids the karts for this direction.
+    applyTrack(this.ctx, track);
     // `lineup` is indexed by KART, not by lobby slot: slot j drives kart
     // (firstKart + j) % n. Every peer derives the same mapping from the same
     // 'go' message, so poses and hits keyed by kart id still agree.

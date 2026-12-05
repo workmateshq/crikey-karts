@@ -22,6 +22,7 @@ import { ChaseCamera } from './game/Camera';
 import { HUD } from './ui/HUD';
 import { Audio } from './audio/Audio';
 import { startMusicEarly } from './audio/Music';
+import { applyTrack, urlTrack } from './game/Tracks';
 
 // The soundtrack starts on the loading screen (or the first click, if the
 // browser insists on one), before anything else has booted.
@@ -886,6 +887,9 @@ function frame(now: number) {
   lastTickPresented = presented;
 
   if (ctx.frame === 8) {
+    // `?track=sunrise`: point the race the other way before anything resets it
+    const qt = urlTrack();
+    if (qt) applyTrack(ctx, qt);   // the next race.reset() grids for it
     (window as any).__gameReady = true;
     dismissBootScreen();
   }
