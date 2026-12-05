@@ -189,7 +189,7 @@ export class Synth {
     this.engineDuck.connect(this.engineSide);
 
     this.engine = ac.createGain();
-    this.engine.gain.value = 0.62;
+    this.engine.gain.value = 0.31; // Crikey Karts: engines at half (was 0.62)
     this.engine.connect(this.engineDuck);
 
     // The charge tone's own path. The presence bell is not decoration: the

@@ -1,6 +1,6 @@
 {
-  "name": "Kartmates",
-  "short_name": "Kartmates",
+  "name": "Crikey Karts",
+  "short_name": "Crikey Karts",
   "description": "A kart racer with no art assets — every texture, mesh and sound generated in code.",
   "start_url": "/",
   "scope": "/",

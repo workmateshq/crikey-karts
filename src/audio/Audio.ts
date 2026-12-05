@@ -1247,7 +1247,7 @@ export class Audio implements System {
       music.setResults(results);
       if (results !== this.resultsMix) {
         this.resultsMix = results;
-        this.synth?.glide(this.synth.engine.gain, results ? 0.18 : 0.62, results ? 1.0 : 0.4, now);
+        this.synth?.glide(this.synth.engine.gain, results ? 0.09 : 0.31, results ? 1.0 : 0.4, now);
       }
       const laps = race?.totalLaps ?? 3;
       music.setFinalLap(

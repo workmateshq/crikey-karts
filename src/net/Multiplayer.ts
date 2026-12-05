@@ -91,7 +91,7 @@ export class Multiplayer implements System, RaceNet {
   private seq = 0;
   private origNames: string[] = [];
   private applyingHit = false;
-  /** the link room we're in (/kartmates/mate), so it can be re-entered if its host leaves */
+  /** the link room we're in (/crikey-karts/mate), so it can be re-entered if its host leaves */
   link = '';
 
   constructor() {
@@ -162,7 +162,7 @@ export class Multiplayer implements System, RaceNet {
     this.finishJoin(res);
   }
 
-  /** the link to share: /kartmates/mate for a link room, ?room=CODE otherwise */
+  /** the link to share: /crikey-karts/mate for a link room, ?room=CODE otherwise */
   inviteUrl(): string {
     const code = this.lobby?.roomCode ?? '';
     const base = location.origin + location.pathname.replace(/[^/]*$/, '');

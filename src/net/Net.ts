@@ -172,7 +172,7 @@ export class Net {
   }
 
   /**
-   * A link room (/kartmates/mate, ?room=mate): join it if someone is hosting
+   * A link room (/crikey-karts/mate, ?room=mate): join it if someone is hosting
    * it, otherwise become its host. Two people arriving at once both find it
    * empty; one wins the name and the other joins them on the next pass.
    */

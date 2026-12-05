@@ -1,4 +1,4 @@
-# Build with Vite and publish dist/ to GitHub Pages (workmateshq.github.io/kartmates).
+# Build with Vite and publish dist/ to GitHub Pages (workmateshq.github.io/crikey-karts).
 name: Deploy to GitHub Pages
 
 on:

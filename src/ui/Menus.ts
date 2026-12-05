@@ -21,7 +21,7 @@ export type ScreenName = 'none' | 'title' | 'select' | 'lobby' | 'pause' | 'resu
 
 /**
  * The Kartmates wordmark (public/logo.svg). BASE_URL so it resolves under a
- * sub-path too (GitHub Pages serves this at /kartmates/).
+ * sub-path too (GitHub Pages serves this at /crikey-karts/).
  */
 export const LOGO_URL = `${import.meta.env.BASE_URL}logo.svg`;
 
@@ -29,7 +29,7 @@ function logoImg(parent: HTMLElement, cls: string) {
   const img = document.createElement('img');
   img.className = cls;
   img.src = LOGO_URL;
-  img.alt = 'Kartmates';
+  img.alt = 'Crikey Karts';
   img.draggable = false;
   parent.appendChild(img);
   return img;
@@ -638,7 +638,7 @@ export class Menus {
     });
     const doJoin = () => {
       const code = this.codeInput.value;
-      // A shared link room (/kartmates/mate): join it, or host it if it's empty.
+      // A shared link room (/crikey-karts/mate): join it, or host it if it's empty.
       if (this.linkRoom && code === this.linkRoom) {
         const name = this.needName();
         if (name) void mp.enter(code, name);
@@ -659,7 +659,7 @@ export class Menus {
     this.titleStatus = el('div', 'km-status', panel);
     this.titleButtons = [solo, create, join];
 
-    // A shared link (?room=ABCD, or /kartmates/mate, which 404.html turns into
+    // A shared link (?room=ABCD, or /crikey-karts/mate, which 404.html turns into
     // ?room=mate) fills the room in. With a name already saved it goes straight
     // in, like Roast Royale's link rooms; otherwise it asks for the name first.
     const fromLink = (new URLSearchParams(location.search).get('room') || '').trim().toUpperCase();
