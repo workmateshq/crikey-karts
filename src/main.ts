@@ -195,6 +195,17 @@ async function boot() {
     `(${warm.objectsRevealed} hidden objects included) in ${warm.ms}ms`,
   );
 
+  // Crikey Karts: compiling programs is not the whole cost. On Metal (Chrome on
+  // a Mac) the GPU builds a pipeline state per material × blend × vertex layout
+  // the first time something is actually DRAWN, and prewarm() deliberately
+  // draws nothing. Measured on an M2 Pro, cold: 0.9 s, 0.4 s and a run of
+  // ~0.2 s stalls in the first lap with no new programs, textures or long
+  // tasks; a second run (driver cache warm) had none. So tour the circuit
+  // behind the boot curtain and draw real frames from both directions, which
+  // moves those builds here instead of mid-race.
+  bootProgress(1, 'warming up the track');
+  await warmTour(ctx);
+
   // Deliberately NOT race.start(): the director already sits in RaceState.Menu,
   // which is what puts the title screen and character select on screen. Booting
   // straight into a countdown skipped the entire front end — it dated from the
@@ -214,6 +225,38 @@ async function boot() {
   }
   requestAnimationFrame(frame);
   (window as any).__gameReady = false;
+}
+
+/**
+ * Draw the scene from points spaced around the track, facing both ways, so the
+ * GPU builds every pipeline state it will need before the race (see the call
+ * site). Hidden under the boot curtain; the camera is put back afterwards.
+ */
+async function warmTour(ctx: Ctx) {
+  const cam = ctx.camera;
+  const track = ctx.track;
+  if (!cam || !track) return;
+  const pos = cam.position.clone();
+  const quat = cam.quaternion.clone();
+  const t0 = performance.now();
+  const N = 16;
+  let views = 0;
+  for (let i = 0; i < N; i++) {
+    const s = track.sampleByDistance((i / N) * track.length);
+    for (const dir of [1, -1]) {
+      cam.position.copy(s.pos).addScaledVector(s.tangent, -6 * dir);
+      cam.position.y += 2.4;
+      cam.lookAt(s.pos.x + s.tangent.x * 24 * dir, s.pos.y + 1, s.pos.z + s.tangent.z * 24 * dir);
+      cam.updateMatrixWorld();
+      try { pipeline.render(ctx); views++; } catch { /* a failed warm frame is only a missed warm-up */ }
+    }
+    // let the GPU process drain between stops instead of queueing 32 frames
+    await new Promise((r) => requestAnimationFrame(r));
+  }
+  cam.position.copy(pos);
+  cam.quaternion.copy(quat);
+  cam.updateMatrixWorld();
+  console.info(`[warm] drew ${views} views around the track in ${Math.round(performance.now() - t0)}ms`);
 }
 
 /** Fades the boot curtain once a real frame is actually on screen. */
