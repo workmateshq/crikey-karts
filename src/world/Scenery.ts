@@ -1200,7 +1200,7 @@ export class Scenery implements System {
           _p2.set(_p.x + (rng() - 0.5) * 7, _p.y, _p.z + (rng() - 0.5) * 7);
           this.settle(_p2, t);
           this.spectator(trs(_p2.x, _p2.y, _p2.z, rng() * 6.28, 0.86 + rng() * 0.32), rng);
-          this.dropShadow(_p2, 0.34, t, 0.7);
+          if (!Scenery.NO_CROWD) this.dropShadow(_p2, 0.34, t, 0.7);
         }
         // flag avenue along the front of the row
         if (i % 2 === 0) {
@@ -1604,7 +1604,7 @@ export class Scenery implements System {
           _p2.set(_p.x + (rng() - 0.5) * 3.4, _p.y, _p.z + (rng() - 0.5) * 3.4);
           this.settle(_p2, u);
           this.spectator(trs(_p2.x, _p2.y, _p2.z, inward + (rng() - 0.5) * 2.2, 0.84 + rng() * 0.34), rng);
-          this.dropShadow(_p2, 0.34, u, 0.7);
+          if (!Scenery.NO_CROWD) this.dropShadow(_p2, 0.34, u, 0.7);
         }
         this.claim(_p, 2.2);
       }
@@ -2835,7 +2835,10 @@ export class Scenery implements System {
       // ~16 triangles. Raised to 42% of stations: this is the only near-field
       // element that is guaranteed to cross the TOP of the frame rather than
       // the side, which is what the note is actually asking for.
-      if (kind < 0.42 && !this.isSea(t, s.halfWidth + 5, s) && !this.isSea(t, -(s.halfWidth + 5), s)) {
+      // Kartmates: no bunting near the tunnel mouths either — its masts end up
+      // buried in the hillside there and the line hangs from nothing.
+      const nearTunnel = t > 0.465 && t < 0.655;
+      if (kind < 0.42 && !nearTunnel && !this.isSea(t, s.halfWidth + 5, s) && !this.isSea(t, -(s.halfWidth + 5), s)) {
         if (this.crossBunting(t, s, rng)) continue;
       }
 
@@ -3733,6 +3736,8 @@ export class Scenery implements System {
   private signSeq = 0;
   private static readonly NO_SIGNS = true;
   private static readonly NO_MARSHALS = true;
+  /** Kartmates: no spectators on either course (they read badly up close) */
+  private static readonly NO_CROWD = true;
   private static readonly NO_ARCH_BUNTING = true;
 
   /**
@@ -3937,6 +3942,7 @@ export class Scenery implements System {
    */
   private crowdSeq = 0;
   private spectator(m: THREE.Matrix4, rng: RNG, variant = -1) {
+    if (Scenery.NO_CROWD) return;
     const v = variant >= 0 ? variant : rng() < 0.24 ? 1 : rng() < 0.22 ? 2 : rng() < 0.3 ? 3 : 0;
     const k = (this.crowdSeq = (this.crowdSeq + 4) % 9);
     this.sets['crowd' + v].add(m, {
@@ -4043,6 +4049,8 @@ export class Scenery implements System {
       }
       const yaw = Math.atan2(-s.binormal.x * side, -s.binormal.z * side) + (rng() - 0.5) * 1.1;
       this.spectator(trs(_p.x, _p.y, _p.z, yaw, 0.82 + rng() * 0.38), rng);
+      // no spectator: no feet shadow and no hand-held flag either
+      if (Scenery.NO_CROWD) return;
       // Everything in this world gets a contact decal (§9.4). A spectator that
       // does not darken the grass under their feet floats, full stop.
       this.dropShadow(_p, 0.34, t, 0.7);

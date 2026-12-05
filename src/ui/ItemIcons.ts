@@ -62,8 +62,8 @@ export const ITEM_NAMES: Record<number, string> = {
   [ItemKind.None]: '',
   [ItemKind.Mushroom]: 'Turbo Can',
   [ItemKind.TripleMushroom]: 'Triple Turbo',
-  [ItemKind.GreenShell]: 'Glass Float',
-  [ItemKind.RedShell]: 'Homing Float',
+  [ItemKind.GreenShell]: 'Hub Cap',
+  [ItemKind.RedShell]: 'Homing Hub Cap',
   [ItemKind.Banana]: 'Lemon',
   [ItemKind.Star]: 'Golden Hour',
   [ItemKind.Bolt]: 'Squall',
@@ -358,8 +358,44 @@ function glassFloat(g: G, top: string, bottom: string, homing: boolean) {
   }
 }
 
-function drawGreenFloat(g: G) { glassFloat(g, '#b8f0a8', '#1e7a35', false); }
-function drawRedFloat(g: G) { glassFloat(g, '#ffb9a4', '#b3202a', true); }
+/**
+ * Hub cap — the thrown projectile. A chrome disc seen face-on with five
+ * turbine slots and a coloured centre badge; the homing one adds a red rim.
+ */
+function hubCap(g: G, top: string, bottom: string, homing: boolean) {
+  contact(g);
+  const R = 0.37;
+  const cy = 0.03;
+  const disc = ellipsePath(0, cy, R, R);
+  fillKey(g, disc, '#ffffff', '#8792a3', -0.36, 0.40);
+  g.save();
+  g.clip(disc);
+  // turbine slots
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    const slot = new Path2D();
+    const a0 = a - 0.2, a1 = a + 0.2;
+    slot.moveTo(Math.cos(a - 0.08) * 0.16, cy + Math.sin(a - 0.08) * 0.16);
+    slot.lineTo(Math.cos(a0) * 0.29, cy + Math.sin(a0) * 0.29);
+    slot.arc(0, cy, 0.29, a0, a1);
+    slot.lineTo(Math.cos(a + 0.08) * 0.16, cy + Math.sin(a + 0.08) * 0.16);
+    slot.closePath();
+    g.fillStyle = '#2b313c';
+    g.fill(slot);
+  }
+  if (homing) {
+    g.lineWidth = LW * 1.4;
+    g.strokeStyle = bottom;
+    g.beginPath(); g.arc(0, cy, R - LW * 0.9, 0, Math.PI * 2); g.stroke();
+  }
+  g.restore();
+  // centre badge
+  const badge = ellipsePath(0, cy, 0.125, 0.125);
+  fillKey(g, badge, top, bottom, cy - 0.13, cy + 0.13, LW * 0.9);
+}
+
+function drawGreenFloat(g: G) { hubCap(g, '#b8f0a8', '#1e7a35', false); }
+function drawRedFloat(g: G) { hubCap(g, '#ffb9a4', '#b3202a', true); }
 
 /** Amalfi lemon — the dropped hazard. */
 function drawLemon(g: G) {

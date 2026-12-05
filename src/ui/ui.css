@@ -1327,9 +1327,9 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
    the payoff and the instrument showing the speed it bought should say so. */
 .kr-speed-face.surge { animation: kr-dialSurge 0.62s var(--e-spring); }
 @keyframes kr-dialSurge {
-  0%   { transform: scale(1.16); filter: var(--plate-shadow) drop-shadow(0 0 2.2vmin rgba(255, 194, 74, 0.95)); }
+  0%   { transform: scale(1.16); }
   34%  { transform: scale(0.985); }
-  100% { transform: scale(1); filter: var(--plate-shadow) drop-shadow(0 0 0 rgba(255, 194, 74, 0)); }
+  100% { transform: scale(1); }
 }
 /* The readout sits in the dial's open bottom wedge, outside the needle sweep.
    The digit box is a fixed three-character tabular cell and the digits are
@@ -2578,3 +2578,10 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
   background: linear-gradient(180deg, rgba(40, 72, 132, 0.8), rgba(8, 16, 40, 0.92));
   box-shadow: 0 0 0 1.5px rgba(170, 210, 255, 0.32), 0 0.5vmin 1.6vmin rgba(4, 10, 26, 0.6);
 }
+
+/* No cast shadow / glow on the chamfered plates. A `filter` is painted BEFORE
+   `clip-path`, so the drop-shadow (and the item glow) got cut off by the
+   plate's square clip box and showed as a faint square haze around each
+   rounded plate — the "weird shadows" in the corners of the HUD. */
+.kr-plate, .kr-lap, .kr-timer, .kr-pos, .kr-item-frame, .kr-speed-face, .kr-pill, .kr-toast,
+.kr-item.has-item .kr-item-frame, .kr-item.spinning .kr-item-frame { filter: none; }

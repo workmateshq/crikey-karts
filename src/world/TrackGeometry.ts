@@ -2338,6 +2338,9 @@ function buildRoadDecals(track: Track, strip: StripFn, softPatch: PatchFn,
     }
 
     // --- direction chevron at the braking board -----------------------------
+    // Kartmates: off. The road is built once, in the Sunset direction, so on
+    // Sunrise Point (the reverse) these painted arrows pointed backwards.
+    if (NO_ROAD_ARROWS) continue;
     setLift(LIFT_ARROW);
     const d = c.d - Math.min(46, b0 * 0.42);
     if (!clearMark(d) || !clearMark(d + 6)) continue;
@@ -2386,7 +2389,17 @@ function buildBoostPads(track: Track, lib: MatLib, root: THREE.Group) {
       prev = ring;
     }
   }
-  const mesh = new THREE.Mesh(finish(b), lib.get('boost-pad', () => boostMaterial()));
+  const mat = lib.get('boost-pad', () => boostMaterial()) as THREE.MeshStandardMaterial;
+  const mesh = new THREE.Mesh(finish(b), mat);
+  // Kartmates: the chevrons must point the way you're driving. The road is
+  // built once, forwards, and the baked chevrons point toward decreasing v
+  // (backwards on Sunset Bay), so flip v for the forward course and leave it
+  // for Sunrise Point. Checked per draw: the course can change between races.
+  mesh.onBeforeRender = () => {
+    const tex = mat.map;
+    const want = track.reversed ? 1 : -1;
+    if (tex && tex.repeat.y !== want) tex.repeat.y = want;
+  };
   mesh.name = 'boost-pads';
   mesh.renderOrder = 2;
   root.add(mesh);
@@ -2468,6 +2481,8 @@ function boardMaterial(lib: MatLib): THREE.Material {
 }
 
 const NO_CORNER_BOARDS = true;
+/** Kartmates: no painted white direction arrows on the road (see buildDecals) */
+const NO_ROAD_ARROWS = true;
 
 function buildCornerBoards(track: Track, lib: MatLib, root: THREE.Group) {
   const cl = track.cl;

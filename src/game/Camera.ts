@@ -363,6 +363,10 @@ const SWEEP_STATIONS = 5;
  *  failure, and the recovery is the part the viewer reads. */
 const ARM_FRAC_IN = 0.06;
 const ARM_FRAC_OUT = 0.22;
+/** Kartmates: shortest the arm may get (fraction of its length) */
+const ARM_MIN_FRAC = 0.62;
+/** Kartmates: metres the eye rises at a fully blocked arm, instead of pulling in */
+const ARM_BLOCKED_LIFT = 1.8;
 
 // --- trackside furniture ---------------------------------------------------
 
@@ -1114,9 +1118,15 @@ export class ChaseCamera implements System {
     const want = this.sweepArm(ctx, k, _pivot, _dir, dist, height);
     this.armFrac = damp1(this.armFrac, want, this.armFracVel,
       want < this.armFrac ? ARM_FRAC_IN : ARM_FRAC_OUT, dt);
-    const f = clamp(this.armFrac, 0.18, 1);
+    // Kartmates: the arm never collapses onto the kart. It used to go down to
+    // 0.18 of its length, so a barrier or bank behind you at the roadside put
+    // the lens inside the driver's helmet. Now it stops at ARM_MIN_FRAC and
+    // makes up what's blocked by rising (up and over the obstacle), and the
+    // floor, roof and barrier pushes below still keep the eye out of the world.
+    const blocked = 1 - clamp(this.armFrac, 0, 1);
+    const f = clamp(this.armFrac, ARM_MIN_FRAC, 1);
 
-    _eye.copy(_pivot).addScaledVector(_dir, -dist * f).addScaledVector(this.up, height * f);
+    _eye.copy(_pivot).addScaledVector(_dir, -dist * f).addScaledVector(this.up, height + blocked * ARM_BLOCKED_LIFT);
 
     // The landing dip and the impact kick sit outside everything else, because
     // they are supposed to read as hits rather than as camera moves.

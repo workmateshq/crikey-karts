@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { ItemKind, RaceState, type Ctx, type IItems, type IKart } from '../types';
 import type { RacingLine } from './AI';
 import {
-  BlobShadows, Projectiles, mushroomArt, pad, padTexture, radialSprite, roundedBox,
+  BlobShadows, Projectiles, boostOrbArt, pad, padTexture, radialSprite, roundedBox,
 } from './Projectiles';
 
 // --- tuning ------------------------------------------------------------------
@@ -712,7 +712,8 @@ export class Items implements IItems {
   }
 
   private buildOrbit() {
-    const art = mushroomArt('#ff6a5e', '#fff3e0');
+    // Kartmates: boost balls with double arrows, not mushrooms
+    const art = boostOrbArt();
     if (this.ctx.envMap) art.mat.envMap = this.ctx.envMap;
     this.orbitMesh = new THREE.InstancedMesh(art.geo, art.mat, 24);
     this.orbitMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -1131,7 +1132,9 @@ export class Items implements IItems {
           k.position.y + 0.42 * scale + Math.sin(now * 3.2 + i) * 0.06,
           k.position.z + Math.cos(a) * r,
         );
-        _q.setFromAxisAngle(UP, -a);
+        // face the kart's heading so the arrows point forward (chassis
+        // forward is local +Z: yaw = atan2(fwd.x, fwd.z))
+        _q.setFromAxisAngle(UP, Math.atan2(k.forward.x, k.forward.z));
         _s.setScalar(0.95 * scale);
         _m.compose(_v2, _q, _s);
         this.orbitMesh.setMatrixAt(n++, _m);

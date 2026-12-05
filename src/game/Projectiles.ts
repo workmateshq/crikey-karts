@@ -325,6 +325,98 @@ interface MatSet {
   mat: THREE.MeshPhysicalMaterial;
 }
 
+/**
+ * Kartmates' thrown projectile: a chrome hub cap, not a turtle shell. A low
+ * dome of revolution, so it spins flat about Y like a frisbee with the
+ * existing shell motion. v runs down the lathe profile: centre badge, spoked
+ * dish, coloured rim ring, then the dark underside. The badge and ring carry
+ * the item colour (green = straight, red = homing) so the two still read
+ * apart at a distance.
+ */
+const HUBCAP_PROFILE: number[][] = [
+  [0.000, 0.118], [0.050, 0.116], [0.085, 0.110], [0.095, 0.098],
+  [0.150, 0.088], [0.215, 0.068], [0.275, 0.045], [0.318, 0.026],
+  [0.345, 0.020], [0.362, 0.008], [0.362, -0.008], [0.340, -0.016],
+  [0.220, -0.020], [0.000, -0.020],
+];
+
+function hubCapArt(accent: string, accentDark: string, S = 256): MatSet {
+  const alb = pad(S);
+  const rgh = pad(S);
+  const g = alb.g;
+  const N = HUBCAP_PROFILE.length - 1;
+  const vAt = (i: number) => (i / N) * S;        // canvas y of profile point i
+  // chrome base
+  const chrome = g.createLinearGradient(0, 0, 0, S);
+  chrome.addColorStop(0, '#f4f7fb');
+  chrome.addColorStop(0.5, '#c9d0da');
+  chrome.addColorStop(1, '#8c95a3');
+  g.fillStyle = chrome;
+  g.fillRect(0, 0, S, S);
+  // centre badge (points 0..3)
+  const badge = g.createLinearGradient(0, 0, 0, vAt(3));
+  badge.addColorStop(0, accent);
+  badge.addColorStop(1, accentDark);
+  g.fillStyle = badge;
+  g.fillRect(0, 0, S, vAt(3));
+  g.fillStyle = 'rgba(20,24,32,0.85)';            // badge bezel
+  g.fillRect(0, vAt(3) - S * 0.012, S, S * 0.03);
+  // spokes: five dark slots between chrome spokes across the dish (3..8)
+  const y0 = vAt(3) + S * 0.02, y1 = vAt(8) - S * 0.01;
+  const SPOKES = 5;
+  for (let i = 0; i < SPOKES; i++) {
+    const x = (i / SPOKES) * S;
+    const w = (S / SPOKES) * 0.52;
+    const slot = g.createLinearGradient(x, 0, x + w, 0);
+    slot.addColorStop(0, '#1d222b');
+    slot.addColorStop(0.5, '#3a414d');
+    slot.addColorStop(1, '#1d222b');
+    g.fillStyle = slot;
+    // slots taper toward the centre so they read as a turbine-style dish
+    g.beginPath();
+    g.moveTo(x + w * 0.3, y0);
+    g.lineTo(x + w * 0.7, y0);
+    g.lineTo(x + w, y1);
+    g.lineTo(x, y1);
+    g.closePath();
+    g.fill();
+  }
+  // lug-nut dots round the badge
+  g.fillStyle = '#5b6372';
+  for (let i = 0; i < SPOKES; i++) {
+    g.beginPath();
+    g.arc(((i + 0.76) / SPOKES) * S, vAt(4), S * 0.016, 0, Math.PI * 2);
+    g.fill();
+  }
+  // coloured rim ring (8..10)
+  g.fillStyle = accent;
+  g.fillRect(0, vAt(8), S, vAt(10) - vAt(8));
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.fillRect(0, vAt(8), S, S * 0.012);
+  // underside
+  g.fillStyle = '#2a2f38';
+  g.fillRect(0, vAt(10), S, S - vAt(10));
+
+  // roughness: polished chrome, satin slots, matte underside
+  rgh.g.fillStyle = '#383838';
+  rgh.g.fillRect(0, 0, S, S);
+  rgh.g.fillStyle = '#8a8a8a';
+  rgh.g.fillRect(0, vAt(10), S, S - vAt(10));
+
+  const map = padTexture(alb, true);
+  const mat = new THREE.MeshPhysicalMaterial({
+    map,
+    roughnessMap: padTexture(rgh, false),
+    metalness: 0.75,
+    roughness: 1.0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.05,
+    emissive: new THREE.Color(accent),
+    emissiveIntensity: 0.06,
+  });
+  return { geo: lathe(HUBCAP_PROFILE, 40), mat };
+}
+
 /** Painted shell: banded albedo, a spotted height field, spatially varying roughness. */
 function shellArt(base: string, rim: string, spot: string, glow: number, S = 256): MatSet {
   const alb = pad(S);
@@ -537,6 +629,51 @@ function bombArt(S = 128): MatSet {
   return { geo: lathe(BOMB_PROFILE, 26), mat };
 }
 
+/**
+ * Kartmates' boost item: a glossy orange ball with white double chevrons (>>)
+ * instead of a mushroom. The chevrons run round the equator pointing up, and
+ * the instance is yawed to the kart so one set always faces the chase camera.
+ */
+export function boostOrbArt(S = 256): MatSet {
+  const alb = pad(S);
+  const g = alb.g;
+  // body: warm orange, brighter toward the front pole
+  const grd = g.createLinearGradient(0, 0, 0, S);
+  grd.addColorStop(0, '#ffb24a');
+  grd.addColorStop(0.5, '#ff7a2e');
+  grd.addColorStop(1, '#e8541c');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, S, S);
+  // four double chevrons round the equator band, each pointing UP the ball
+  // (canvas top = north pole). With the ball yawed to the kart, one set
+  // faces the chase camera as "^^" — the universal go-faster glyph — and the
+  // others show from the sides as the ball orbits.
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const chev = (cx: number, cy: number, w: number, h: number) => {
+    g.beginPath(); g.moveTo(cx - w, cy + h); g.lineTo(cx, cy); g.lineTo(cx + w, cy + h); g.stroke();
+  };
+  for (let i = 0; i < 4; i++) {
+    const cx = (i + 0.5) * (S / 4);
+    for (const [lw, col] of [[S * 0.05, 'rgba(120,30,0,0.4)'], [S * 0.03, '#ffffff']] as const) {
+      g.lineWidth = lw; g.strokeStyle = col;
+      chev(cx, S * 0.34, S * 0.07, S * 0.1);
+      chev(cx, S * 0.52, S * 0.07, S * 0.1);
+    }
+  }
+  const tex = padTexture(alb, true);
+  const mat = new THREE.MeshPhysicalMaterial({
+    map: tex,
+    emissive: 0xff6a1a, emissiveMap: tex, emissiveIntensity: 0.18,
+    metalness: 0,
+    roughness: 0.35,
+    clearcoat: 1,
+    clearcoatRoughness: 0.08,
+  });
+  const geo = new THREE.SphereGeometry(0.3, 32, 20);
+  geo.translate(0, 0.3, 0);     // sit on its base like the mushroom did
+  return { geo, mat };
+}
+
 export function mushroomArt(cap: string, spot: string, S = 128): MatSet {
   const alb = pad(S);
   const g = alb.g;
@@ -662,8 +799,9 @@ export class Projectiles {
     const big = this.mobile ? 128 : 256;
     const small = this.mobile ? 64 : 128;
 
-    this.art.set(ItemKind.GreenShell, shellArt('#3fbf52', '#f2ece0', '#2b8f3d', 0.10, big));
-    this.art.set(ItemKind.RedShell, shellArt('#e8433f', '#f2ece0', '#a92a2c', 0.16, big));
+    // Kartmates: hub caps, not shells (shellArt is kept for reference only)
+    this.art.set(ItemKind.GreenShell, hubCapArt('#3fbf52', '#1f7a30', big));
+    this.art.set(ItemKind.RedShell, hubCapArt('#e8433f', '#9a1f22', big));
     this.art.set(ItemKind.Banana, bananaArt(small));
     this.art.set(ItemKind.Bomb, bombArt(small));
 
