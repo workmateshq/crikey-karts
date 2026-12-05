@@ -22,6 +22,11 @@ import {
   SKIRT_W, WALL_HEIGHT, WALL_NONE, ZONES,
   type Centerline, type Corner,
 } from './TrackLayout';
+
+/** the edge barrier's distance past the road edge, metres: the kerb plus a little */
+const EDGE_WALL_OFF = KERB_W + 0.8;
+/** and its height above the ground, metres */
+const EDGE_WALL_HEIGHT = 3;
 import { buildTrackGeometry } from './TrackGeometry';
 
 // --- module-scope scratch; nothing in the hot path allocates ---------------
@@ -591,8 +596,13 @@ export class Track implements ITrack {
     for (let s = 0; s < 2; s++) {
       const left = s === 0;
       const type = left ? cl.wallL[i] : cl.wallR[i];
-      if (type === WALL_NONE) continue;
-      const off = left ? cl.wallOffL[i] : cl.wallOffR[i];
+      // Kartmates: a solid edge everywhere, just past the kerb. Where the
+      // layout had no wall, and where its wall stood back across a verge full
+      // of planters, posts and fences (scenery with no collision), karts
+      // drove in among them and wedged. The line is straight and unbroken, so
+      // a kart glances off it back onto the road like any other barrier.
+      const authored = type === WALL_NONE ? Infinity : (left ? cl.wallOffL[i] : cl.wallOffR[i]);
+      const off = Math.min(authored, EDGE_WALL_OFF);
       const wallL = hw + off;
       const side = left ? -1 : 1;
       const pen = radius - (wallL - side * L);
@@ -601,7 +611,8 @@ export class Track implements ITrack {
       // Take the foot height through crossPoint so banked sections, where the
       // surface has already unbanked past the kerb, agree with the geometry.
       const footY = this.crossPoint(i, side * wallL, _v).y;
-      if (p.y > footY + WALL_HEIGHT[type]) continue;
+      // tall enough that a hop or a bump can't carry a kart over it
+      if (p.y > footY + Math.max(WALL_HEIGHT[type], EDGE_WALL_HEIGHT)) continue;
       this.wallAt = (this.wallAt + 1) & 7;
       const r = this.wallPool[this.wallAt];
       r.normal.set(cl.hx[i], 0, cl.hz[i]).normalize().multiplyScalar(-side);
