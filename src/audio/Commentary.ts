@@ -4,6 +4,7 @@
  *  - a start-* clip on GO (start-01, start-02, … alternate race to race)
  *  - lap-02 when the local player starts lap 2, final-lap when they start the
  *    last lap (a 2-lap race just gets final-lap)
+ *  - an end-* clip when the player crosses the finish line (alternating)
  *  - back-on-track when the player is craned back onto the road
  *  - the rest rotate during "exciting" moments: several position changes near
  *    the player in a few seconds while rivals are bunched up around them
@@ -20,6 +21,12 @@ const url = (name: string) => files[`../voice/${name}.mp3`];
 const STARTS = Object.keys(files)
   .map((k) => k.replace('../voice/', '').replace('.mp3', ''))
   .filter((n) => n.startsWith('start-'))
+  .sort();
+
+/** every end-*.mp3, played only as the player crosses the finish line */
+const ENDS = Object.keys(files)
+  .map((k) => k.replace('../voice/', '').replace('.mp3', ''))
+  .filter((n) => n.startsWith('end-'))
   .sort();
 
 const HYPE = ['bumper-to-bumper', 'absolute-stitch-up', 'big-rig', 'lizard-drinking', 'done-and-dusted'];
@@ -43,6 +50,7 @@ export class Commentary {
   private goAt = -1;
   private lastHype = -1e9;
   private hypeIdx = 0;
+  private endIdx = (() => { try { return Number(localStorage.getItem('ck-end-call')) || 0; } catch { return 0; } })();
   /** carries across reloads so a fresh page doesn't always open on start-01 */
   private startIdx = (() => { try { return Number(localStorage.getItem('ck-start-call')) || 0; } catch { return 0; } })();
   private places = new Map<number, number>();
@@ -82,7 +90,7 @@ export class Commentary {
     this.voiceIn = hp;
     hp.connect(honk).connect(lp).connect(pre).connect(drive).connect(fizz).connect(comp).connect(this.out);
     this.out.connect(s.mix);
-    for (const name of [...STARTS, 'lap-02', 'final-lap', 'back-on-track', ...HYPE]) this.load(name);
+    for (const name of [...STARTS, ...ENDS, 'lap-02', 'final-lap', 'back-on-track', ...HYPE]) this.load(name);
   }
 
   private async load(name: string) {
@@ -128,6 +136,14 @@ export class Commentary {
     if (!kart.isPlayer || kart.finished) return;
     if (lap === totalLaps - 1) this.say('final-lap', true);
     else if (lap === 1) this.say('lap-02', true);
+  }
+
+  /** the player just crossed the finish line */
+  finish(kart: IKart) {
+    if (!kart.isPlayer || !ENDS.length) return;
+    this.say(ENDS[this.endIdx % ENDS.length], true);
+    this.endIdx++;
+    try { localStorage.setItem('ck-end-call', String(this.endIdx % ENDS.length)); } catch { /* private mode */ }
   }
 
   /** the player has just been dropped back onto the track */

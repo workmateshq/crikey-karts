@@ -1356,6 +1356,7 @@ export class Audio implements System {
       case 'finish': {
         if (!e.kart.isPlayer) return;
         this.fanfare(s.sfx, e.place <= 3);
+        this.caller?.finish(e.kart);
         break;
       }
       case 'countdown':
