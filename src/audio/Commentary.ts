@@ -32,6 +32,8 @@ const ENDS = Object.keys(files)
 /** clips with a fixed job; everything else in src/voice is a random/hype line */
 const FIXED = new Set(['lap-02', 'final-lap', 'back-on-track']);
 /** every other clip — drop a new mp3 in src/voice and it joins the rotation */
+/** random lines that only make sense on the last lap */
+const FINAL_LAP_ONLY = new Set(['down-to-the-wire', 'nail-biter']);
 const HYPE = Object.keys(files)
   .map((k) => k.replace('../voice/', '').replace('.mp3', ''))
   .filter((n) => !FIXED.has(n) && !n.startsWith('start-') && !n.startsWith('end-'))
@@ -63,6 +65,8 @@ export class Commentary {
   private lastHype = -1e9;
   /** hype/filler lines already said this race — none is said twice */
   private used = new Set<string>();
+  /** the player is on the last lap (set by the final-lap call) */
+  private finalLap = false;
   /** when the announcer last finished (or started) talking */
   private lastSpoke = 0;
   private endIdx = (() => { try { return Number(localStorage.getItem('ck-end-call')) || 0; } catch { return 0; } })();
@@ -161,6 +165,7 @@ export class Commentary {
     this.swaps.length = 0;
     this.lastHype = -1e9;
     this.used.clear();
+    this.finalLap = false;
     this.lastSpoke = this.goAt;
     if (STARTS.length) {
       this.say(STARTS[this.startIdx % STARTS.length], true);
@@ -173,7 +178,10 @@ export class Commentary {
   lap(kart: IKart, lap: number, totalLaps: number) {
     if (!kart.isPlayer || kart.finished) return;
     // a beat after the lap chime, so the call doesn't trample it
-    if (lap === totalLaps - 1) this.say('final-lap', true, LAP_CALL_DELAY);
+    if (lap === totalLaps - 1) {
+      this.finalLap = true;
+      this.say('final-lap', true, LAP_CALL_DELAY);
+    }
     else if (lap === 1) this.say('lap-02', true, LAP_CALL_DELAY);
   }
 
@@ -231,7 +239,7 @@ export class Commentary {
 
   /** a random line not yet said this race, or null once they're all used */
   private fresh(): string | null {
-    const pool = HYPE.filter((n) => !this.used.has(n) && this.buffers.has(n));
+    const pool = HYPE.filter((n) => !this.used.has(n) && this.buffers.has(n) && (this.finalLap || !FINAL_LAP_ONLY.has(n)));
     return pool.length ? pool[(Math.random() * pool.length) | 0] : null;
   }
 
