@@ -468,52 +468,88 @@ function drawLemon(g: G) {
 }
 
 /**
- * Meat pie — the dropped hazard. Side-on: fluted pastry case, a domed golden
- * lid with a crimped edge, and a dollop of tomato sauce on top.
+ * Meat pie — the dropped hazard. Seen from a little above, the way you'd see
+ * one on a plate: a wide, low round — a short fluted pastry side, a crimped
+ * scalloped edge, a golden lid with two steam slits, and a zig-zag of sauce.
+ * (Side-on with a tall case it read as a cupcake.)
  */
 function drawMeatPie(g: G) {
   contact(g);
-  // pastry case: a tapered tin shape
-  const tin = new Path2D();
-  tin.moveTo(-0.44, -0.02);
-  tin.lineTo(0.44, -0.02);
-  tin.lineTo(0.36, 0.30);
-  tin.bezierCurveTo(0.34, 0.36, 0.30, 0.37, 0.24, 0.37);
-  tin.lineTo(-0.24, 0.37);
-  tin.bezierCurveTo(-0.30, 0.37, -0.34, 0.36, -0.36, 0.30);
-  tin.closePath();
-  fillKey(g, tin, '#f2c98a', '#a8692a', -0.02, 0.37);
-  // fluting on the case
+  const RX = 0.47, RY = 0.2, CY = -0.02, SIDE = 0.16;
+  // pastry side: the lower half of the rim ellipse dropped by SIDE
+  const side = new Path2D();
+  side.moveTo(-RX, CY);
+  side.ellipse(0, CY + SIDE, RX, RY, 0, Math.PI, 0, true);
+  side.lineTo(RX, CY);
+  side.ellipse(0, CY, RX, RY, 0, 0, Math.PI, false);
+  side.closePath();
+  fillKey(g, side, '#e9b56c', '#9a5a1f', CY, CY + SIDE + RY);
+  // fluting on the side
   g.save();
-  g.clip(tin);
-  g.strokeStyle = 'rgba(120,64,20,0.35)';
-  g.lineWidth = LW * 0.9;
-  for (let i = -3; i <= 3; i++) {
+  g.clip(side);
+  g.strokeStyle = 'rgba(110,58,18,0.38)';
+  g.lineWidth = LW * 0.8;
+  for (let i = 1; i < 12; i++) {
+    const a = Math.PI - (i / 12) * Math.PI;
+    const x = Math.cos(a) * RX;
+    const y = CY + Math.sin(a) * RY;
     g.beginPath();
-    g.moveTo(i * 0.12, 0.0);
-    g.lineTo(i * 0.1, 0.37);
+    g.moveTo(x, y);
+    g.lineTo(x, y + SIDE);
     g.stroke();
   }
   g.restore();
-  // lid: domed, overhanging the case, crimped along its edge
-  const lid = new Path2D();
-  lid.moveTo(-0.47, 0.0);
-  lid.bezierCurveTo(-0.44, -0.24, 0.44, -0.24, 0.47, 0.0);
-  for (let i = 0; i <= 10; i++) {
-    const x = 0.47 - (i / 10) * 0.94;
-    lid.quadraticCurveTo(x + 0.047, 0.07, x, 0.02);
+  // crimped edge: a scalloped ring round the lid
+  const crimp = new Path2D();
+  const BUMPS = 22;
+  crimp.moveTo(RX, CY);
+  for (let i = 0; i < BUMPS; i++) {
+    // one scallop: out through the bump's middle, back to the next point
+    const am = ((i + 0.5) / BUMPS) * Math.PI * 2;
+    const a1 = ((i + 1) / BUMPS) * Math.PI * 2;
+    crimp.quadraticCurveTo(
+      Math.cos(am) * (RX + 0.05), CY + Math.sin(am) * (RY + 0.035),
+      Math.cos(a1) * RX, CY + Math.sin(a1) * RY,
+    );
   }
-  lid.closePath();
-  fillKey(g, lid, '#ffd98a', '#c27a26', -0.2, 0.06);
-  // sauce dollop
-  const sauce = new Path2D();
-  sauce.moveTo(-0.2, -0.13);
-  sauce.bezierCurveTo(-0.22, -0.26, -0.04, -0.33, 0.04, -0.27);
-  sauce.bezierCurveTo(0.08, -0.36, 0.24, -0.3, 0.2, -0.17);
-  sauce.bezierCurveTo(0.24, -0.1, 0.14, -0.08, 0.08, -0.11);
-  sauce.bezierCurveTo(0.0, -0.06, -0.14, -0.06, -0.2, -0.13);
-  sauce.closePath();
-  fillKey(g, sauce, '#ff5a3c', '#a3120c', -0.33, -0.07, LW * 0.9);
+  crimp.closePath();
+  fillKey(g, crimp, '#f0c27a', '#b06a24', CY - RY, CY + RY);
+  // lid: a slightly domed golden top inside the crimp
+  const lid = ellipsePath(0, CY - 0.012, RX * 0.8, RY * 0.74);
+  g.save();
+  const lg = g.createLinearGradient(0, CY - RY, 0, CY + RY);
+  lg.addColorStop(0, '#ffe2a0');
+  lg.addColorStop(1, '#d68f36');
+  g.fillStyle = lg;
+  g.fill(lid);
+  g.restore();
+  // steam slits
+  g.strokeStyle = 'rgba(110,52,14,0.75)';
+  g.lineWidth = LW * 1.1;
+  g.lineCap = 'round';
+  for (const x of [-0.07, 0.07]) {
+    g.beginPath();
+    g.moveTo(x - 0.03, CY - 0.06);
+    g.lineTo(x + 0.03, CY + 0.02);
+    g.stroke();
+  }
+  // a zig-zag of tomato sauce across the lid
+  const zig = () => {
+    g.beginPath();
+    g.moveTo(-0.27, CY - 0.02);
+    g.bezierCurveTo(-0.2, CY - 0.13, -0.14, CY + 0.08, -0.06, CY - 0.05);
+    g.bezierCurveTo(0.02, CY - 0.16, 0.08, CY + 0.07, 0.16, CY - 0.05);
+    g.bezierCurveTo(0.21, CY - 0.12, 0.25, CY - 0.02, 0.29, CY - 0.04);
+  };
+  g.lineJoin = 'round';
+  zig();
+  g.strokeStyle = '#7a0d08';
+  g.lineWidth = LW * 3.4;
+  g.stroke();
+  zig();
+  g.strokeStyle = '#e8321f';
+  g.lineWidth = LW * 2.2;
+  g.stroke();
 }
 
 /** Golden Hour — the invulnerability item. The circuit's own light, weaponised. */
