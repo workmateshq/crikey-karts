@@ -22,6 +22,7 @@
  * ============================================================================
  */
 import * as THREE from 'three';
+import { makeHat, HatPhysics } from './Hat';
 import {
   Mesher, Role, gripArmMaterial, kartMaterials, liveryGeometry, mat,
   type Built, type GripArmMaterial, type Livery, type Section,
@@ -675,6 +676,8 @@ export class DriverRig {
   private sDuck = 0;
   private sApex = 0;
   private joltAmt = 0;
+  /** Crikey Karts: the outback hat, sprung on the head */
+  private hat: HatPhysics | null = null;
   private clock = Math.random() * 10; // desync the idle across the grid
   /** set once someone calls update() — kills the self-driving fallback */
   private driven = false;
@@ -710,6 +713,14 @@ export class DriverRig {
     this.head.position.copy(HEAD_POS);
     this.head.add(mesh(per.helmet, mats.paint, 'driverHelmet'));
     this.head.add(mesh(g.visor.geo, mats.glass, 'driverVisor'));
+    // Crikey Karts: an outback leather hat over the helmet. The helmet shell is
+    // centred at y 0.175 (r 0.205); the hat's band sits where the shell is
+    // ~0.17 wide, tipped back a touch so the brim clears the visor.
+    const hat = makeHat();
+    hat.position.set(0, 0.29, -0.01);
+    hat.rotation.x = -0.12;
+    this.head.add(hat);
+    this.hat = new HatPhysics(hat, -0.12, 0.29);
     this.hips.add(this.head);
 
     this.column.position.copy(COL_POS);
@@ -751,6 +762,7 @@ export class DriverRig {
   /** One-shot shove — collisions, landings, item hits. */
   jolt(strength: number) {
     this.joltAmt = Math.min(1.5, this.joltAmt + strength);
+    this.hat?.kick(strength);
   }
 
   update(dt: number) {
@@ -802,6 +814,10 @@ export class DriverRig {
     // leaves the torso. One float, set from the wheel's own rotation, so the two
     // physically cannot disagree.
     this.armGrip.angle.value = this.wheelNode.rotation.y;
+
+    // Crikey Karts: the hat rides on a spring. `sDuck` is the rig's speed/boost
+    // channel, which doubles as the wind on the brim.
+    this.hat?.step(dt, this.sDuck, this.sLean, this.sPitch);
   }
 }
 

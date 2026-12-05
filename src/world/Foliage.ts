@@ -42,6 +42,13 @@ const clamp01 = (v: number) => clamp(v, 0, 1);
 /** Local trunk height of the unit palm; fronds attach here. */
 const PALM_H = 7.2;
 const PINE_H = 6.4;
+/** Crikey Karts: every palm is grown as a gum tree (eucalypt) instead. */
+const GUM_TREES = true;
+const GUM_H = 8.6;
+/** limb tips of the gum trunk, in trunk space — the canopy clumps hang off these */
+const GUM_TIPS: [number, number, number][] = [
+  [1.9, GUM_H, 0.5], [-1.5, GUM_H * 0.93, 1.1], [0.2, GUM_H * 1.04, -1.7], [-0.6, GUM_H * 0.78, -0.4],
+];
 
 export class Foliage {
   private static readonly NO_CYPRESS = true;
@@ -73,6 +80,7 @@ export class Foliage {
   private palmTrunk!: InstSet;
   private palmFrond!: InstSet;
   private pineTrunk!: InstSet;
+  private gumTrunk!: InstSet;
   private pineCanopy!: InstSet;
   private cypress!: InstSet;
   private cypressTuft!: InstSet;
@@ -261,6 +269,39 @@ export class Foliage {
     return acc.build()!;
   }
 
+  /** A gum: a leaning pale trunk that forks into crooked limbs. */
+  private gumTrunkGeo(): THREE.BufferGeometry {
+    const acc = new GeoAccum();
+    const forkY = GUM_H * 0.46;
+    const trunk = loft(
+      (t, o) => o.set(Math.sin(t * 2.4) * 0.35 * t, t * forkY, Math.cos(t * 1.7) * 0.18 * t),
+      12,
+      8,
+      (t) => lerp(0.42, 0.28, t) * (1 + Math.pow(1 - Math.min(t * 5, 1), 2) * 0.6),
+      4,
+      false,
+      false
+    );
+    acc.add(trunk, trs(0, 0, 0, 0), new THREE.Color(1, 0.97, 0.93));
+    const fx = Math.sin(2.4) * 0.35, fz = Math.cos(1.7) * 0.18;
+    for (let i = 0; i < GUM_TIPS.length; i++) {
+      const [tx, ty, tz] = GUM_TIPS[i];
+      const kink = (i % 2 ? -1 : 1) * 0.5;
+      const limb = loft(
+        (t, o) => o.set(
+          lerp(fx, tx, t) + Math.sin(t * Math.PI) * kink,
+          lerp(forkY - 0.2, ty, t) - Math.sin(t * Math.PI) * 0.3,
+          lerp(fz, tz, t) + Math.sin(t * Math.PI) * kink * 0.6),
+        8,
+        6,
+        (t) => (i === 3 ? 0.14 : 0.22) * (1 - t * 0.7),
+        3
+      );
+      acc.add(limb, trs(0, 0, 0, 0), new THREE.Color(0.97, 0.93, 0.88));
+    }
+    return acc.build()!;
+  }
+
   private pineTrunkGeo(): THREE.BufferGeometry {
     const acc = new GeoAccum();
     const trunk = loft(
@@ -398,6 +439,17 @@ export class Foliage {
     this.palmTrunk = new InstSet(this.palmTrunkGeo(), barkPalmMat, 'palm-trunk');
     this.palmFrond = new InstSet(this.frondGeo(), frondMat, 'palm-fronds');
     this.pineTrunk = new InstSet(this.pineTrunkGeo(), barkPineMat, 'pine-trunk');
+    // Gum bark is smooth and pale (ghost-gum cream to salmon-grey), so it takes
+    // only the bark's relief, not its brown albedo.
+    const gumBark = T.bark('pine') as any;
+    const gumBarkMat = new THREE.MeshStandardMaterial({
+      normalMap: gumBark.normalMap, roughness: 0.85, metalness: 0, color: 0xe6ddcf, vertexColors: true,
+    });
+    gumBarkMat.normalScale.set(0.6, 0.6);
+    this.mats.register(gumBarkMat);
+    patchWind(gumBarkMat, this.u);
+    patchLod(gumBarkMat, this.u);
+    this.gumTrunk = new InstSet(this.gumTrunkGeo(), gumBarkMat, 'gum-trunk');
     this.pineCanopy = new InstSet(this.canopyCard(3.4, 1.7, 0.34), pineMat, 'pine-canopy');
     this.cypress = new InstSet(this.cypressGeo(), cypMat, 'cypress');
     this.cypressTuft = new InstSet(this.canopyCard(1.5, 2.4, 0.2), pineMat, 'cypress-tuft');
@@ -429,6 +481,7 @@ export class Foliage {
    * foreground occluder in the game.
    */
   palm(p: THREE.Vector3, scale: number, yaw: number, t: number, lean = 0, leanDir = 0) {
+    if (GUM_TREES) return this.gum(p, scale, yaw, t, lean, leanDir);
     if (this.onRoad(p, t, scale * 0.6)) return;
     const rng = this.rng;
     const phase = rng() * 100;
@@ -487,6 +540,46 @@ export class Foliage {
       });
     }
     this.shadows.push({ p: p.clone(), r: 2.3 * scale, t });
+  }
+
+  /**
+   * Gum tree (eucalypt) — Crikey Karts' replacement for every palm. Pale forked
+   * trunk, and a sparse, open crown of olive-grey leaf clumps hung off each
+   * limb tip: you can see sky through a gum, which is the whole read.
+   */
+  gum(p: THREE.Vector3, scale: number, yaw: number, t: number, lean = 0, leanDir = 0) {
+    if (this.onRoad(p, t, scale * 0.8)) return;
+    const rng = this.rng;
+    const phase = rng() * 100;
+    const tilt = lean > 0 ? Math.min(lean, 0.2) : (rng() - 0.5) * 0.12;
+    const tiltDir = lean > 0 ? leanDir - yaw + Math.PI : rng() * Math.PI * 2;
+    _euler.set(Math.cos(tiltDir) * tilt, yaw, Math.sin(tiltDir) * tilt, 'YXZ');
+    _quat.setFromEuler(_euler);
+    const trunkM = _mat.compose(p, _quat, _scl.setScalar(scale)).clone();
+    // ghost gum cream through to salmon and grey
+    const bark = _col.setHSL(0.07 + rng() * 0.03, 0.12 + rng() * 0.18, 0.8 + rng() * 0.12).clone();
+    this.gumTrunk.add(trunkM, { wind: new THREE.Vector4(phase, 1.4, 0, 0), lod: 0, color: bark });
+    const crownWorldH = GUM_H * scale;
+    for (let i = 0; i < GUM_TIPS.length; i++) {
+      const [tx, ty, tz] = GUM_TIPS[i];
+      const clumps = i === 3 ? 2 : 3 + ((rng() * 2) | 0);
+      for (let k = 0; k < clumps; k++) {
+        const a = rng() * Math.PI * 2;
+        const r = 0.4 + rng() * 0.9;
+        const local = new THREE.Matrix4().compose(
+          new THREE.Vector3(tx + Math.cos(a) * r, ty - 0.2 + (rng() - 0.3) * 1.0, tz + Math.sin(a) * r),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.2 + (rng() - 0.5) * 0.5, a, (rng() - 0.5) * 0.4, 'YXZ')),
+          new THREE.Vector3(1, 1, 1).multiplyScalar(0.55 + rng() * 0.4)
+        );
+        this.pineCanopy.add(_mat.multiplyMatrices(trunkM, local).clone(), {
+          wind: new THREE.Vector4(phase, 1.4, crownWorldH, 0.6),
+          lod: 0,
+          // eucalypt leaf: dusty olive to blue-grey, never lawn green
+          color: _col.setHSL(0.16 + rng() * 0.06, 0.06 + rng() * 0.1, 0.4 + rng() * 0.12).clone(),
+        });
+      }
+    }
+    this.shadows.push({ p: p.clone(), r: 2.6 * scale, t });
   }
 
   /** Mediterranean umbrella pine. */
@@ -683,6 +776,7 @@ export class Foliage {
     emit(this.palmTrunk, true);
     emit(this.palmFrond, true, d.frond);
     emit(this.pineTrunk, true);
+    emit(this.gumTrunk, true);
     emit(this.pineCanopy, true, d.pine);
     emit(this.cypress, true);
     emit(this.cypressTuft, false, d.pine);

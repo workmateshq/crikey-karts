@@ -16,8 +16,8 @@ export interface TrackDef {
 }
 
 export const TRACKS: readonly TrackDef[] = [
-  { id: 'sunset', name: 'Sunset Bay', blurb: 'Harbour, cliffs, the banked 180', reversed: false },
-  { id: 'sunrise', name: 'Sunrise Point', blurb: 'The same coast, run in reverse', reversed: true },
+  { id: 'sunset', name: 'Sunset Bush', blurb: 'Red dirt, cliffs, the banked 180', reversed: false },
+  { id: 'sunrise', name: 'Sunrise Point', blurb: 'The same bush, run in reverse', reversed: true },
 ];
 
 const KEY = 'kartmates.track';
