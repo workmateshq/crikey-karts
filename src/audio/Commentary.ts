@@ -29,7 +29,7 @@ const ENDS = Object.keys(files)
   .filter((n) => n.startsWith('end-'))
   .sort();
 
-const HYPE = ['bumper-to-bumper', 'absolute-stitch-up', 'big-rig', 'lizard-drinking', 'done-and-dusted'];
+const HYPE = ['bumper-to-bumper', 'absolute-stitch-up', 'big-rig', 'lizard-drinking'];
 
 /** seconds after GO before the field has sorted itself out of the grid */
 const SETTLE = 6;

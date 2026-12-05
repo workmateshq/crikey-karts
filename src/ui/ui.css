@@ -2303,16 +2303,17 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
 .km-av {
   position: relative;
   /* room above the avatar for the hat crown */
-  margin-top: clamp(10px, 2.2vmin, 24px);
+  margin-top: clamp(14px, 3vmin, 32px);
 }
 .km-av .km-avatar { display: block; }
-/* cartoon Dundee hat, cocked a little, brim resting on the top of the head */
+/* cartoon Dundee hat, cocked a little, pulled down so the crown hides the top
+   of the head and the brim wraps the circle about a fifth of the way down */
 .km-hat {
   position: absolute;
   left: 50%;
   top: 0;
-  width: 112%;
-  transform: translate(-50%, -52%) rotate(-9deg);
+  width: 128%;
+  transform: translate(-50%, -34%) rotate(-7deg);
   pointer-events: none;
 }
 .km-avatar-cpu {
