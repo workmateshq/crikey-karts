@@ -3377,6 +3377,12 @@ export function patchLod(mat: THREE.Material, u: Shared) {
  * Trunks and their fronds evaluate the identical curve so a palm crown and the
  * fronds attached to it never separate.
  */
+/**
+ * Kartmates: trees, palms, shrubs and grass stand still. 0 = no sway or leaf
+ * flutter; 1 = the original wind. Flags and cloth (`patchCloth`) still move.
+ */
+const FOLIAGE_SWAY = 0.0;
+
 export function patchWind(mat: THREE.Material, u: Shared, flutterAxis = 0) {
   patch(mat, 'wind' + flutterAxis, (sh) => {
     sh.uniforms.uTime = u.uTime;
@@ -3403,10 +3409,10 @@ export function patchWind(mat: THREE.Material, u: Shared, flutterAxis = 0) {
            // work in WORLD metres, and the offset is divided back out through
            // the instance scale, so a crown and its fronds never separate.
            float hRef = aWind.z > 0.0 ? aWind.z : transformed.y * instS;
-           float s = kartSway(aWind.x, hRef, max(aWind.y, 0.001)) * 0.09;
+           float s = kartSway(aWind.x, hRef, max(aWind.y, 0.001)) * 0.09 * ${FOLIAGE_SWAY.toFixed(3)};
            transformed.xz += uWindDir * s / max(instS, 0.001);
            // flutter: high-frequency ripple along the leaf's own length
-           float fl = aWind.w * 0.055 * sin(uTime * 5.4 + aWind.x * 3.0 + transformed.${flutterAxis === 0 ? 'x' : 'z'} * 2.6);
+           float fl = aWind.w * 0.055 * ${FOLIAGE_SWAY.toFixed(3)} * sin(uTime * 5.4 + aWind.x * 3.0 + transformed.${flutterAxis === 0 ? 'x' : 'z'} * 2.6);
            transformed.y += fl;
            transformed.${flutterAxis === 0 ? 'z' : 'x'} += fl * 0.6;
          }`

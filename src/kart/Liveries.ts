@@ -1843,7 +1843,12 @@ function decalCanvas(l: Omit<Livery, 'decal' | 'decalMat'>): HTMLCanvasElement {
     c.restore();
   };
 
+  // Kartmates: no lettering on the karts (race number, sponsor, team name).
+  // The plates and stripes stay; every call site still runs, so the layout of
+  // each scheme is untouched.
+  const NO_TEXT = true;
   const text = (cx: number, cy: number, size: number, str: string, col: string) => {
+    if (NO_TEXT) return;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.font = `900 ${Math.round(size)}px "Arial Black", Impact, system-ui, sans-serif`;
@@ -1859,6 +1864,7 @@ function decalCanvas(l: Omit<Livery, 'decal' | 'decalMat'>): HTMLCanvasElement {
     c.strokeStyle = trim;
     c.lineWidth = r * 0.14;
     c.beginPath(); c.arc(cx, cy, r * 0.9, 0, Math.PI * 2); c.stroke();
+    if (NO_TEXT) return;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.font = `900 ${Math.round(r * 1.2)}px "Arial Black", Impact, system-ui, sans-serif`;

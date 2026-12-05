@@ -13,7 +13,7 @@ const TRACK_URL = `${import.meta.env.BASE_URL}daljit_kundi-the-outerworld-under-
 
 /** a finished mp3 is mastered far hotter than the old score's buses */
 const LEVEL_MENU = 0.32;
-const LEVEL_RACE = 0.4;
+const LEVEL_RACE = 0.75;
 /** under the pause menu */
 const DUCKED = 0.22;
 const EPS = 0.0001;

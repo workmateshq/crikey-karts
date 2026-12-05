@@ -626,7 +626,7 @@ export class Menus {
       if (name) void mp.create(name);
     };
 
-    const joinRow = el('div', 'km-row', panel);
+    const joinRow = el('div', 'km-row km-join', panel);
     this.codeInput = field('km-code', 'Code', 4);
     this.codeInput.addEventListener('input', () => {
       this.codeInput.value = this.codeInput.value.toUpperCase().replace(/[^A-Z]/g, '');

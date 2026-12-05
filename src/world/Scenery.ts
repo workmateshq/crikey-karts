@@ -3433,23 +3433,8 @@ export class Scenery implements System {
     const yaw = Math.atan2(s.tangent.x, s.tangent.z);
     const m = trs(_p.x, _p.y - 0.3, _p.z, yaw);
     this.acc.wood.add(g.struct, m, new THREE.Color(0xf2ece0));
-    // Always the printed banner sheet, never the fabric atlas. `mats.cloth`
-    // carries `patchInstUv`, which reads an `aUv` INSTANCE attribute — and this
-    // is a plain Mesh, so that attribute does not exist and WebGL hands the
-    // shader (0,0,0,1). Every non-hero arch was therefore sampling one texel of
-    // the fabric atlas and rendering as a flat colour bar. Now that the sheet is
-    // 2.8 m deep instead of 1.05 m that would be very visible.
-    const banner = new THREE.Mesh(g.banner, this.mats.banner);
-    banner.name = 'banner-cloth';
-    banner.applyMatrix4(m);
-    banner.castShadow = true;
-    const n = g.banner.getAttribute('position').count;
-    const wind = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) wind[i * 4] = t * 31;
-    // A single mesh still needs the attribute the cloth patch reads.
-    g.banner.setAttribute('aWind', new THREE.BufferAttribute(wind, 4));
-    g.banner.setAttribute('aUv', new THREE.BufferAttribute(new Float32Array(n * 4).fill(0).map((_, i) => (i % 4 < 2 ? 0.25 : i % 4 === 2 ? 0.75 : 0.0)), 4));
-    this.group.add(banner);
+    // Kartmates: the arch is just its wooden frame. The printed banner sheet
+    // (SUNSET BAY, AMALFI OIL CO...) is no longer hung from it.
     for (const sx of [-1, 1]) {
       this.at(t, sx * (span / 2), _p2, s);
       this.settle(_p2, t);

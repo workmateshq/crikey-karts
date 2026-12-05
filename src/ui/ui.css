@@ -2367,3 +2367,82 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
   border-bottom: 1px solid rgba(255, 226, 174, 0.35);
 }
 .km-credit a:hover { color: #ffd27a; border-color: #ffd27a; }
+
+/* ==========================================================================
+   KARTMATES — blue menus
+   ==========================================================================
+   The front end was tinted warm brown to sit on the sunset. Kartmates' logo is
+   navy, so every menu surface, card and button takes a cool blue glass
+   instead; the gold stays for headings and highlights only. Later in the file
+   on purpose, so these win over the originals above. */
+
+.kr-screen::before {
+  background:
+    radial-gradient(ellipse 90% 80% at 50% 42%, rgba(10, 22, 52, 0.34), rgba(5, 11, 28, 0.84) 82%),
+    linear-gradient(200deg, rgba(22, 44, 92, 0.42), rgba(6, 12, 30, 0.64));
+  backdrop-filter: blur(14px) saturate(1.15) brightness(0.8);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15) brightness(0.8);
+}
+
+.kr-btn {
+  color: rgba(232, 242, 255, 0.9);
+  background: linear-gradient(180deg, rgba(44, 76, 138, 0.78), rgba(14, 26, 58, 0.92));
+  border: 1px solid rgba(160, 200, 255, 0.28);
+  box-shadow: 0 0.6vmin 1.8vmin rgba(4, 10, 26, 0.55), inset 0 0.12vmin 0 rgba(200, 225, 255, 0.28);
+}
+.kr-btn:hover, .kr-btn.sel {
+  color: #0b1a3a;
+  background: linear-gradient(180deg, #e2f1ff, #8cc6ff 55%, #3d8ef0);
+  border-color: rgba(214, 236, 255, 0.95);
+  box-shadow: 0 0 2.6vmin rgba(90, 160, 255, 0.55), 0 0.8vmin 2vmin rgba(4, 10, 26, 0.55),
+              inset 0 0.14vmin 0 rgba(255, 255, 255, 0.75);
+}
+
+.km-input {
+  color: #eef5ff;
+  background: linear-gradient(180deg, rgba(6, 12, 30, 0.82), rgba(20, 36, 72, 0.7));
+  border: 1px solid rgba(160, 200, 255, 0.3);
+  box-shadow: inset 0 0.3vmin 0.8vmin rgba(2, 6, 16, 0.65);
+}
+.km-input::placeholder { color: rgba(200, 220, 255, 0.4); }
+.km-input:focus {
+  border-color: rgba(130, 190, 255, 0.95);
+  box-shadow: inset 0 0.3vmin 0.8vmin rgba(2, 6, 16, 0.65), 0 0 1.8vmin rgba(90, 160, 255, 0.45);
+}
+
+.kr-card {
+  background: linear-gradient(180deg, rgba(36, 60, 110, 0.66), rgba(10, 18, 42, 0.86));
+  border-color: rgba(160, 200, 255, 0.18);
+  box-shadow: 0 0.8vmin 2.4vmin rgba(4, 10, 26, 0.55), inset 0 0.12vmin 0 rgba(200, 225, 255, 0.22);
+}
+.kr-row, .kr-lapline {
+  background: linear-gradient(180deg, rgba(36, 60, 110, 0.55), rgba(10, 18, 42, 0.74));
+  border-color: rgba(160, 200, 255, 0.14);
+}
+.km-slot { background: linear-gradient(180deg, rgba(36, 60, 110, 0.4), rgba(10, 18, 42, 0.6)); border-color: rgba(160, 200, 255, 0.24); }
+.km-slot.filled {
+  background: linear-gradient(180deg, rgba(44, 76, 138, 0.74), rgba(14, 26, 58, 0.9));
+  box-shadow: 0 0.8vmin 2.4vmin rgba(4, 10, 26, 0.55), inset 0 0.12vmin 0 rgba(200, 225, 255, 0.22);
+}
+.km-avatar { background: rgba(200, 225, 255, 0.12); }
+.km-credit { color: rgba(220, 232, 255, 0.5); }
+
+/* Code + Join room: one pill, so it reads as one action. The field is the
+   left half, the button the right half, sharing a single outline. */
+.km-join {
+  gap: 0;
+  flex-wrap: nowrap;
+  border-radius: 999px;
+  box-shadow: 0 0.6vmin 1.8vmin rgba(4, 10, 26, 0.55);
+}
+.km-join .km-code {
+  border-radius: 999px 0 0 999px;
+  border-right: none;
+  height: auto;
+  align-self: stretch;
+}
+.km-join .km-btn {
+  border-radius: 0 999px 999px 0;
+  box-shadow: inset 0 0.12vmin 0 rgba(200, 225, 255, 0.28);
+}
+.km-join .km-btn:hover, .km-join .km-btn.sel { transform: none; }
