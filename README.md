@@ -1,4 +1,4 @@
-# Kart Royale
+# Crikey Karts (cloned from Kart Royale)
 
 A Mario Kart-style racer in the browser. **No art assets.** No Blender, no Unity,
 no textures, no models, no fonts, no audio files — every mesh, texture, sound and
