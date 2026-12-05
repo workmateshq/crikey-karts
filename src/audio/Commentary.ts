@@ -33,6 +33,10 @@ const HYPE = ['bumper-to-bumper', 'absolute-stitch-up', 'big-rig', 'lizard-drink
 
 /** seconds after GO before the field has sorted itself out of the grid */
 const SETTLE = 6;
+/** seconds between the lap chime and the lap call */
+const LAP_CALL_DELAY = 1;
+/** level the rest of the mix dips to while the announcer talks (~-5 dB) */
+const BED_DUCK = 0.56;
 /** minimum gap between hype clips */
 const HYPE_COOLDOWN = 16;
 /** window in which position changes count towards "exciting" */
@@ -86,7 +90,7 @@ export class Commentary {
     const fizz = ac.createBiquadFilter();
     fizz.type = 'lowpass'; fizz.frequency.value = 5200; fizz.Q.value = 0.7;
     // make-up gain for the ~12 dB the compressor takes off the peaks
-    this.out = s.gain(2.6);
+    this.out = s.gain(3.1);
     this.voiceIn = hp;
     hp.connect(honk).connect(lp).connect(pre).connect(drive).connect(fizz).connect(comp).connect(this.out);
     this.out.connect(s.mix);
@@ -105,18 +109,38 @@ export class Commentary {
   }
 
   /** Play a clip unless one is already talking (`force` cuts it off). */
-  private say(name: string, force = false): boolean {
+  /**
+   * Play a clip unless one is already talking (`force` cuts it off), `delay`
+   * seconds from now. While it talks the rest of the mix — music, sfx and
+   * engines — dips ~5 dB so the call is never buried.
+   */
+  private say(name: string, force = false, delay = 0): boolean {
     const buf = this.buffers.get(name);
     if (!buf) return false;
     if (this.playing && !force) return false;
-    try { this.playing?.stop(); } catch { /* already stopped */ }
+    const at = this.s.ctx.currentTime + delay;
+    try { this.playing?.stop(at); } catch { /* already stopped */ }
     const src = this.s.ctx.createBufferSource();
     src.buffer = buf;
     src.connect(this.voiceIn);
-    src.onended = () => { if (this.playing === src) this.playing = null; };
-    src.start();
+    src.onended = () => {
+      if (this.playing !== src) return;
+      this.playing = null;
+      this.duck(false);
+    };
+    src.start(at);
     this.playing = src;
+    this.duck(true, at);
     return true;
+  }
+
+  private duck(on: boolean, at = this.s.ctx.currentTime) {
+    const g = this.s.bed.gain;
+    const now = this.s.ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    if (on) g.setTargetAtTime(BED_DUCK, at, 0.05);
+    else g.setTargetAtTime(1, now, 0.3);
   }
 
   go() {
@@ -134,8 +158,9 @@ export class Commentary {
   /** `lap` = laps completed (Race's lapIndex); lap 2 starts when it is 1. */
   lap(kart: IKart, lap: number, totalLaps: number) {
     if (!kart.isPlayer || kart.finished) return;
-    if (lap === totalLaps - 1) this.say('final-lap', true);
-    else if (lap === 1) this.say('lap-02', true);
+    // a beat after the lap chime, so the call doesn't trample it
+    if (lap === totalLaps - 1) this.say('final-lap', true, LAP_CALL_DELAY);
+    else if (lap === 1) this.say('lap-02', true, LAP_CALL_DELAY);
   }
 
   /** the player just crossed the finish line */
@@ -181,6 +206,8 @@ export class Commentary {
 
   dispose() {
     try { this.playing?.stop(); } catch { /* fine */ }
+    this.s.bed.gain.cancelScheduledValues(0);
+    this.s.bed.gain.value = 1;
     this.out.disconnect();
   }
 }

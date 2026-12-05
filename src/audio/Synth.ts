@@ -67,6 +67,9 @@ export class Synth {
   /** final trim — tracks Settings.masterVolume, nothing else touches it */
   readonly master: GainNode;
   readonly mix: GainNode;
+  /** Crikey Karts: music + sfx + engines pass through here so the announcer
+   *  can dip the whole bed under the voice. Written only by Commentary. */
+  readonly bed: GainNode;
   readonly music: GainNode;
   readonly sfx: GainNode;
   readonly engine: GainNode;
@@ -160,13 +163,17 @@ export class Synth {
     this.mix.gain.value = 0.74;
     this.mix.connect(glue);
 
+    this.bed = ac.createGain();
+    this.bed.gain.value = 1;
+    this.bed.connect(this.mix);
+
     // Two gains in series per bus, not one. The event duck is a fully scheduled
     // envelope that calls cancelScheduledValues, and the sidechain is rewritten
     // every frame with setTargetAtTime — put them on the same AudioParam and
     // each frame's write erases the boost duck that is mid-flight.
     this.musicSide = ac.createGain();
     this.musicSide.gain.value = 1;
-    this.musicSide.connect(this.mix);
+    this.musicSide.connect(this.bed);
 
     this.musicDuck = ac.createGain();
     this.musicDuck.gain.value = 1;
@@ -178,11 +185,11 @@ export class Synth {
 
     this.sfx = ac.createGain();
     this.sfx.gain.value = 0.9;
-    this.sfx.connect(this.mix);
+    this.sfx.connect(this.bed);
 
     this.engineSide = ac.createGain();
     this.engineSide.gain.value = 1;
-    this.engineSide.connect(this.mix);
+    this.engineSide.connect(this.bed);
 
     this.engineDuck = ac.createGain();
     this.engineDuck.gain.value = 1;
