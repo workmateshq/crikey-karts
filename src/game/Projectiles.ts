@@ -961,6 +961,8 @@ export function mushroomArt(cap: string, spot: string, S = 128): MatSet {
 // =============================================================================
 
 const SHELL_R = 0.42;
+/** height a thrown boomerang flies above the road surface, m */
+const BOOMERANG_FLY_H = 0.72;
 const GREEN_SPEED = 33;
 const RED_SPEED = 37;
 const BOMB_GRAVITY = 21;
@@ -1390,7 +1392,12 @@ export class Projectiles {
   }
 
   private groundGap(p: Proj) {
-    return p.kind === ItemKind.Banana ? 0.14 : SHELL_R * 0.75;
+    // Crikey Karts: boomerangs fly at kart-body height (was SHELL_R * 0.75 ≈
+    // 0.32 m, skimming the road); the shadow still lands on the ground below.
+    if (p.kind === ItemKind.Banana) return 0.14;
+    // the bomb lands (and goes off) at its old height
+    if (p.kind === ItemKind.Bomb) return SHELL_R * 0.75;
+    return BOOMERANG_FLY_H;
   }
 
   private kill(p: Proj) {
