@@ -190,7 +190,15 @@ export class Synth {
 
     this.engine = ac.createGain();
     this.engine.gain.value = 0.31; // Crikey Karts: engines at half (was 0.62)
-    this.engine.connect(this.engineDuck);
+    // Crikey Karts: carve a pocket out of the engine bus where the announcer's
+    // megaphone voice lives (~1–3 kHz), so the two stop masking each other.
+    const pocket = ac.createBiquadFilter();
+    pocket.type = 'peaking';
+    pocket.frequency.value = 1900;
+    pocket.Q.value = 0.7;
+    pocket.gain.value = -7;
+    this.engine.connect(pocket);
+    pocket.connect(this.engineDuck);
 
     // The charge tone's own path. The presence bell is not decoration: the
     // engine's energy is almost all below 1.5 kHz and the music's lead sits at

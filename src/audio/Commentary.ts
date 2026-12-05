@@ -4,6 +4,7 @@
  *  - a start-* clip on GO (start-01, start-02, … alternate race to race)
  *  - lap-02 when the local player starts lap 2, final-lap when they start the
  *    last lap (a 2-lap race just gets final-lap)
+ *  - back-on-track when the player is craned back onto the road
  *  - the rest rotate during "exciting" moments: several position changes near
  *    the player in a few seconds while rivals are bunched up around them
  *
@@ -57,27 +58,31 @@ export class Commentary {
     const hp = ac.createBiquadFilter();
     hp.type = 'highpass'; hp.frequency.value = 420; hp.Q.value = 0.8;
     const honk = ac.createBiquadFilter();
-    honk.type = 'peaking'; honk.frequency.value = 1700; honk.Q.value = 1.1; honk.gain.value = 7;
+    honk.type = 'peaking'; honk.frequency.value = 1900; honk.Q.value = 1.0; honk.gain.value = 9;
     const lp = ac.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = 4800; lp.Q.value = 0.9;
     const drive = ac.createWaveShaper();
-    const k = 2.2, n = 1024, curve = new Float32Array(n);
+    const k = 5, n = 1024, curve = new Float32Array(n);
     for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; curve[i] = Math.tanh(k * x) / Math.tanh(k); }
     drive.curve = curve;
     drive.oversample = '2x';
-    const pre = s.gain(1.3);
+    // driven hard into the shaper: gritty PA horn, and dense enough to cut through
+    const pre = s.gain(2.4);
     const comp = ac.createDynamicsCompressor();
     comp.threshold.value = -26;
     comp.knee.value = 6;
     comp.ratio.value = 6;
     comp.attack.value = 0.004;
     comp.release.value = 0.16;
+    // tame the fizz the harder drive adds above the horn's range
+    const fizz = ac.createBiquadFilter();
+    fizz.type = 'lowpass'; fizz.frequency.value = 5200; fizz.Q.value = 0.7;
     // make-up gain for the ~12 dB the compressor takes off the peaks
     this.out = s.gain(2.6);
     this.voiceIn = hp;
-    hp.connect(honk).connect(lp).connect(pre).connect(drive).connect(comp).connect(this.out);
+    hp.connect(honk).connect(lp).connect(pre).connect(drive).connect(fizz).connect(comp).connect(this.out);
     this.out.connect(s.mix);
-    for (const name of [...STARTS, 'lap-02', 'final-lap', ...HYPE]) this.load(name);
+    for (const name of [...STARTS, 'lap-02', 'final-lap', 'back-on-track', ...HYPE]) this.load(name);
   }
 
   private async load(name: string) {
@@ -123,6 +128,11 @@ export class Commentary {
     if (!kart.isPlayer || kart.finished) return;
     if (lap === totalLaps - 1) this.say('final-lap', true);
     else if (lap === 1) this.say('lap-02', true);
+  }
+
+  /** the player has just been dropped back onto the track */
+  respawn() {
+    this.say('back-on-track', true);
   }
 
   update(ctx: Ctx) {

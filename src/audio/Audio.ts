@@ -58,8 +58,10 @@ const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const GEARS = 6;
 const GEAR_SPAN = 1 / GEARS;
 /** firing frequency in Hz at idle and the span up to the limiter */
-const F_IDLE = 28;
-const F_SPAN = 282;
+// Crikey Karts: dropped (was 28 / 282) so the engines sit under the announcer's
+// megaphone band instead of fighting it
+const F_IDLE = 24;
+const F_SPAN = 205;
 /** beyond this many metres a rival's one-shots are not worth a voice slot */
 const SFX_CULL_DIST = 150;
 
@@ -377,14 +379,14 @@ class KartVoice {
     // outweighs the rev term in the cutoff — the same 8000 rpm has to sound
     // like two different things depending on which pedal is down.
     this.drive.gain.setTargetAtTime(0.18 + this.load * 1.5 + bo * 0.7, now, tau);
-    const cut = clamp(240 + this.rpm * 3200 + this.load * 4200 + bo * 1900, 200, 9500);
+    const cut = clamp(220 + this.rpm * 2000 + this.load * 2500 + bo * 1200, 180, 5200);
     this.lp.frequency.setTargetAtTime(cut, now, tau);
     if (this.rich) {
       this.harm[0].gain.setTargetAtTime(0.07 + this.load * 0.5 + bo * 0.2, now, tau);
       this.harm[1].gain.setTargetAtTime(0.015 + this.load * 0.3 + bo * 0.16, now, tau);
     }
 
-    this.intakeF.frequency.setTargetAtTime(280 + this.rpm * 1900, now, tau);
+    this.intakeF.frequency.setTargetAtTime(240 + this.rpm * 1150, now, tau);
     this.intakeG.gain.setTargetAtTime(
       Math.max(EPS, this.load * (0.05 + this.rpm * 0.26) * (this.rich ? 1 : 0.6) * (1 + bo * 0.7)),
       now,
@@ -1367,6 +1369,7 @@ export class Audio implements System {
       }
       case 'ui':
         this.ui(s.sfx, e.name);
+        if (e.name === 'respawn') this.caller?.respawn();
         break;
     }
   }
