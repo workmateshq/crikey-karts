@@ -29,6 +29,13 @@ const HOST_UNREACHABLE =
  */
 const TURN_CREDENTIALS_URL = '';
 
+const ROOM_NAME_RE = /^[A-Z0-9](?:[A-Z0-9-]{0,14}[A-Z0-9])$/;
+/** 'mate' -> 'MATE'; null if it can't be a room name */
+export function normaliseRoomName(name: unknown): string | null {
+  const upper = String(name ?? '').trim().toUpperCase();
+  return ROOM_NAME_RE.test(upper) ? upper : null;
+}
+
 export type JoinResult = ({ ok: true; playerId: string } & LobbyPayload) | { ok: false; error: string; notFound?: boolean };
 type Handler = (data: any) => void;
 
@@ -63,6 +70,8 @@ export class Net {
   private conns = new Map<string, DataConnection>();
   /** each create/join bumps this so a stale attempt's late answer is dropped */
   private attempt = 0;
+  /** bumped by leave(), so a link-room retry loop stops when the player gives up */
+  private leaves = 0;
 
   constructor() {
     addEventListener('pagehide', () => this.teardown());
@@ -80,6 +89,7 @@ export class Net {
 
   leave() {
     this.attempt++;
+    this.leaves++;
     this.teardown();
   }
 
@@ -159,9 +169,32 @@ export class Net {
     return { ok: false, error: "Couldn't find a free room code. Try again." };
   }
 
-  private tryCreate(name: string, ice: RTCIceServer[], mine: number): Promise<JoinResult | 'taken'> {
+  /**
+   * A link room (/kartmates/mate, ?room=mate): join it if someone is hosting
+   * it, otherwise become its host. Two people arriving at once both find it
+   * empty; one wins the name and the other joins them on the next pass.
+   */
+  async enter(room: string, name: string): Promise<JoinResult> {
+    const code = normaliseRoomName(room);
+    if (!code) return { ok: false, error: 'Room names are 2-16 letters, numbers or dashes.' };
+    const gen = this.leaves;
+    for (let tries = 0; tries < 4; tries++) {
+      if (gen !== this.leaves) return { ok: false, error: 'Cancelled.' };
+      const res = await this.join(code, name);
+      if (res.ok || !(res as { notFound?: boolean }).notFound) return res;
+      const mine = this.attempt;
+      const made = await this.tryCreate(name, await getIceServers(), mine, code);
+      if (made !== 'taken') return made;
+      if (mine !== this.attempt) return { ok: false, error: 'Cancelled.' };
+      this.dispatch('status', 'Someone just opened the room. Joining them...');
+      await new Promise((r) => setTimeout(r, 800 + Math.random() * 700));
+    }
+    return { ok: false, error: "Couldn't get into the room. Try again in a moment." };
+  }
+
+  private tryCreate(name: string, ice: RTCIceServer[], mine: number, fixed?: string): Promise<JoinResult | 'taken'> {
     this.teardown();
-    const code = generateRoomCode();
+    const code = fixed || generateRoomCode();
     this.dispatch('status', 'Opening a room...');
     return new Promise((resolve) => {
       const p = new Peer(PEER_PREFIX + code, { debug: 0, config: { iceServers: ice } });

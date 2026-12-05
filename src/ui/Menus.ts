@@ -380,7 +380,7 @@ export class Menus {
     wrap.style.flexDirection = 'column';
     wrap.style.alignItems = 'center';
     logoImg(wrap, 'kr-logo km-logo');
-    el('div', 'kr-sub', wrap, 'Sunset Bay Circuit');
+    el('div', 'kr-sub', wrap, 'A spin-off multiplayer Kart Royale');
     // Built empty; `syncTouchCopy` fills it from `ctx.input.touch` every time
     // that flips. This used to run its OWN `matchMedia('(pointer: coarse)')`
     // probe once, in the constructor — which is exactly the check that fails on
@@ -398,6 +398,9 @@ export class Menus {
     const cbtn = el('div', 'kr-btn kr-btn-controls', wrap, 'Controls');
     cbtn.onclick = (e) => { e.stopPropagation(); this.controls.show(); };
     this.syncTouchCopy(false);
+    // Credit where it's due: Kartmates is built on Ryan Campbell's game (MIT).
+    const credit = el('div', 'km-credit', s);
+    credit.innerHTML = 'Based on <a href="https://github.com/ryancampbell/kart-royale" target="_blank" rel="noopener">Kart Royale</a> by Ryan Campbell';
     return s;
   }
 
@@ -630,6 +633,12 @@ export class Menus {
     });
     const doJoin = () => {
       const code = this.codeInput.value;
+      // A shared link room (/kartmates/mate): join it, or host it if it's empty.
+      if (this.linkRoom && code === this.linkRoom) {
+        const name = this.needName();
+        if (name) void mp.enter(code, name);
+        return;
+      }
       if (!/^[A-Z]{4}$/.test(code)) {
         this.codeInput.classList.add('km-bad');
         this.codeInput.focus();
@@ -645,10 +654,25 @@ export class Menus {
     this.titleStatus = el('div', 'km-status', panel);
     this.titleButtons = [solo, create, join];
 
-    // A shared link (?room=ABCD) fills the code in; the player only adds a name.
-    const fromLink = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
-    if (/^[A-Z]{4}$/.test(fromLink)) this.codeInput.value = fromLink;
+    // A shared link (?room=ABCD, or /kartmates/mate, which 404.html turns into
+    // ?room=mate) fills the room in. With a name already saved it goes straight
+    // in, like Roast Royale's link rooms; otherwise it asks for the name first.
+    const fromLink = (new URLSearchParams(location.search).get('room') || '').trim().toUpperCase();
+    if (/^[A-Z0-9](?:[A-Z0-9-]{0,14}[A-Z0-9])$/.test(fromLink)) {
+      this.linkRoom = fromLink;
+      this.codeInput.maxLength = 16;
+      this.codeInput.value = fromLink;
+      this.codeInput.addEventListener('input', () => {
+        // the letters-only filter above would mangle a room like "team-2"
+        if (this.codeInput.value.toUpperCase() !== fromLink.slice(0, this.codeInput.value.length)) this.codeInput.maxLength = 4;
+      });
+      if (mp.name) setTimeout(() => void mp.enter(fromLink, mp.name), 0);
+      else mp.status = `Enter your name, then Join room ${fromLink}`;
+    }
   }
+
+  /** the room named in the link this page was opened with, if any */
+  private linkRoom = '';
 
   private needName(): string {
     const name = this.nameInput.value.trim();
@@ -672,7 +696,7 @@ export class Menus {
       e.stopPropagation();
       const code = mp.lobby?.roomCode;
       if (!code) return;
-      const url = `${location.origin}${location.pathname}?room=${code}`;
+      const url = mp.inviteUrl();
       void navigator.clipboard?.writeText(url).then(() => {
         this.lobbyCopy.textContent = 'Link copied';
         setTimeout(() => { this.lobbyCopy.textContent = 'Copy invite link'; }, 1600);
@@ -714,6 +738,7 @@ export class Menus {
 
     if (!l) return;
     this.lobbyCode.textContent = l.roomCode;
+    this.lobbyCode.classList.toggle('km-code-long', l.roomCode.length > 6);
     this.lobbyStart.style.display = host ? '' : 'none';
     const humans = l.players.length;
     const bots = Math.max(0, this.ctx.race.karts.length - humans);

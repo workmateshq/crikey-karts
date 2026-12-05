@@ -25,7 +25,7 @@ import * as THREE from 'three';
 import { RaceState, type Ctx, type System } from '../types';
 import type { Kart } from '../kart/Kart';
 import type { Race, RaceNet } from '../game/Race';
-import { Net } from './Net';
+import { Net, normaliseRoomName } from './Net';
 import { MAX_PLAYERS, cleanName, type LobbyPayload, type RoomPlayer } from './Room';
 
 /** poses per second each owner sends */
@@ -35,6 +35,8 @@ const PULL = 6;
 /** never extrapolate a pose further than this, seconds */
 const MAX_AGE = 0.3;
 const NAME_KEY = 'kartmates.name';
+/** after the host of a link room leaves, each guest waits its turn before re-entering */
+const HANDOVER_STAGGER_MS = 1500;
 
 /** [kart, x, y, z, vx, vy, vz, yaw, t, steer, throttle, brake, drift, boost, stun, seq] */
 type Pose = number[];
@@ -88,6 +90,8 @@ export class Multiplayer implements System, RaceNet {
   private seq = 0;
   private origNames: string[] = [];
   private applyingHit = false;
+  /** the link room we're in (/kartmates/mate), so it can be re-entered if its host leaves */
+  link = '';
 
   constructor() {
     this.net.on('status', (s: string) => { this.status = s; this.onChange(); });
@@ -97,7 +101,7 @@ export class Multiplayer implements System, RaceNet {
     this.net.on('pose', (m: { p: Pose }) => this.onGuestPose(m.p));
     this.net.on('poses', (m: { list: Pose[] }) => m.list.forEach((p) => this.ingest(p)));
     this.net.on('hit', (m: { k: number; kind: string; s: number }) => this.onHit(m));
-    this.net.on('disconnect', (why: string) => this.closed(why));
+    this.net.on('disconnect', (why: string) => this.onDisconnect(why));
   }
 
   get inRoom() { return this.lobby !== null; }
@@ -142,6 +146,25 @@ export class Multiplayer implements System, RaceNet {
     this.finishJoin(res);
   }
 
+  /** a link room: join it, or host it if nobody is */
+  async enter(room: string, name: string) {
+    const code = normaliseRoomName(room);
+    if (this.busy || !code) return;
+    this.name = name;
+    this.link = code;
+    this.begin('Entering the room...');
+    const res = await this.net.enter(code, cleanName(name));
+    if (!res.ok) this.link = '';
+    this.finishJoin(res);
+  }
+
+  /** the link to share: /kartmates/mate for a link room, ?room=CODE otherwise */
+  inviteUrl(): string {
+    const code = this.lobby?.roomCode ?? '';
+    const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+    return this.link ? base + this.link.toLowerCase() : `${base}?room=${code}`;
+  }
+
   async join(code: string, name: string) {
     if (this.busy) return;
     this.name = name;
@@ -171,8 +194,31 @@ export class Multiplayer implements System, RaceNet {
   }
 
   leave() {
+    this.link = '';
     this.net.leave();
     this.closed('');
+  }
+
+  /**
+   * The room dropped. A link room lives on: the guests re-enter it in lobby
+   * order, so the first takes over hosting and the rest join them (Roast
+   * Royale's handover). A code room just closes.
+   */
+  private onDisconnect(why: string) {
+    const link = this.link;
+    const lobby = this.lobby;
+    if (!link || !lobby) { this.closed(why); return; }
+    const others = lobby.players.filter((p) => p.id !== lobby.hostId);
+    const rank = Math.max(0, others.findIndex((p) => p.id === this.myId));
+    this.closed('');
+    this.busy = true;
+    this.status = 'The host left. Reconnecting...';
+    this.onChange();
+    setTimeout(() => {
+      if (this.link !== link) return;   // they left in the meantime
+      this.busy = false;
+      void this.enter(link, this.name);
+    }, rank * HANDOVER_STAGGER_MS + Math.random() * 300);
   }
 
   /** host: everyone in the room onto the grid */

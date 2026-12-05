@@ -2345,3 +2345,25 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
   pointer-events: none;
 }
 .km-logo-sm { width: min(46vmin, 60vw); margin: 0 0 2.4vmin; }
+.km-code-big.km-code-long { font-size: clamp(28px, 6vmin, 72px); letter-spacing: 0.16em; text-indent: 0.16em; }
+
+/* credit line along the bottom of the title screen */
+.km-credit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(1.6vmin + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+  font-size: clamp(10px, 1.4vmin, 15px);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(248, 242, 230, 0.5);
+}
+.km-credit a {
+  pointer-events: auto;
+  color: rgba(255, 226, 174, 0.85);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 226, 174, 0.35);
+}
+.km-credit a:hover { color: #ffd27a; border-color: #ffd27a; }
