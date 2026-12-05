@@ -501,9 +501,9 @@ export class Menus {
     this.selectTracks(id, true);
   }
 
-  /** Kartmates: solo, you're always the blue kart (Koa) */
+  /** Kartmates: solo, you're always the blue kart (Johnno) */
   private fillRoster(ctx: Ctx) {
-    const blue = ctx.race.karts.findIndex((k) => k.stats.name === 'Koa');
+    const blue = ctx.race.karts.findIndex((k) => k.stats.name === 'Johnno');
     if (blue >= 0) ctx.race.selectKart(blue);
     this.selected = Math.max(0, ctx.race.karts.findIndex((k) => k.isPlayer));
   }

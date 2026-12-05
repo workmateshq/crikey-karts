@@ -37,11 +37,11 @@ import { Kart } from '../kart/Kart';
 import { AIField, type DriveCmd } from './AI';
 import { Items } from './Items';
 
-// Crikey Karts: the CPU drivers are true-blue Aussies. Koa stays — it's the
+// Crikey Karts: the CPU drivers are true-blue Aussies. Johnno (blue) is the
 // player's kart in solo (Menus/Multiplayer look it up by name).
 const ROSTER: KartStats[] = [
   { name: 'Sheila', color: new THREE.Color(0xff3b5c), accelMul: 1.00, topSpeedMul: 1.00, weightMul: 1.0,  handlingMul: 1.00 },
-  { name: 'Koa',    color: new THREE.Color(0x2ea8ff), accelMul: 0.92, topSpeedMul: 1.08, weightMul: 1.2,  handlingMul: 0.92 },
+  { name: 'Johnno', color: new THREE.Color(0x2ea8ff), accelMul: 0.92, topSpeedMul: 1.08, weightMul: 1.2,  handlingMul: 0.92 },
   { name: 'Shazza', color: new THREE.Color(0xffd23f), accelMul: 1.12, topSpeedMul: 0.93, weightMul: 0.82, handlingMul: 1.12 },
   { name: 'Bazza', color: new THREE.Color(0x4ade5a), accelMul: 1.02, topSpeedMul: 0.99, weightMul: 0.95, handlingMul: 1.05 },
   { name: 'Davo',   color: new THREE.Color(0x8b5cf6), accelMul: 0.95, topSpeedMul: 1.05, weightMul: 1.1,  handlingMul: 0.96 },

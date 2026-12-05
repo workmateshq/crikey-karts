@@ -61,10 +61,10 @@ export class Commentary {
   private playing: AudioBufferSourceNode | null = null;
   private goAt = -1;
   private lastHype = -1e9;
-  private hypeIdx = 0;
+  /** hype/filler lines already said this race — none is said twice */
+  private used = new Set<string>();
   /** when the announcer last finished (or started) talking */
   private lastSpoke = 0;
-  private lastFiller = '';
   private endIdx = (() => { try { return Number(localStorage.getItem('ck-end-call')) || 0; } catch { return 0; } })();
   /** carries across reloads so a fresh page doesn't always open on start-01 */
   private startIdx = (() => { try { return Number(localStorage.getItem('ck-start-call')) || 0; } catch { return 0; } })();
@@ -160,6 +160,7 @@ export class Commentary {
     this.places.clear();
     this.swaps.length = 0;
     this.lastHype = -1e9;
+    this.used.clear();
     this.lastSpoke = this.goAt;
     if (STARTS.length) {
       this.say(STARTS[this.startIdx % STARTS.length], true);
@@ -205,13 +206,11 @@ export class Commentary {
     while (this.swaps.length && now - this.swaps[0] > SWAP_WINDOW) this.swaps.shift();
 
     if (player.finished || this.playing) return;
-    // Dead air: nothing said for a while, so throw in a random line (never the
-    // same one twice running).
-    if (now - this.lastSpoke > IDLE_CALL && HYPE.length) {
-      const pool = HYPE.filter((n) => n !== this.lastFiller);
-      const pick = pool[(Math.random() * pool.length) | 0];
-      if (this.say(pick)) {
-        this.lastFiller = pick;
+    // Dead air: nothing said for a while, so throw in a random line.
+    if (now - this.lastSpoke > IDLE_CALL) {
+      const pick = this.fresh();
+      if (pick && this.say(pick)) {
+        this.used.add(pick);
         this.lastSpoke = now;
         return;
       }
@@ -221,12 +220,19 @@ export class Commentary {
     for (const k of race.karts) if (k !== player && !k.finished && k.position.distanceTo(player.position) < PACK_NEAR) pack++;
     // each overtake flips two places, so 4 entries ≈ two overtakes
     if (this.swaps.length >= 4 && pack >= 2) {
-      if (this.say(HYPE[this.hypeIdx % HYPE.length])) {
-        this.hypeIdx++;
+      const pick = this.fresh();
+      if (pick && this.say(pick)) {
+        this.used.add(pick);
         this.lastHype = now;
         this.swaps.length = 0;
       }
     }
+  }
+
+  /** a random line not yet said this race, or null once they're all used */
+  private fresh(): string | null {
+    const pool = HYPE.filter((n) => !this.used.has(n) && this.buffers.has(n));
+    return pool.length ? pool[(Math.random() * pool.length) | 0] : null;
   }
 
   dispose() {

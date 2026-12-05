@@ -329,11 +329,11 @@ export class Multiplayer implements System, RaceNet {
   }
 
   /**
-   * Kart the first lobby slot drives: the blue one (Koa), like the solo select
+   * Kart the first lobby slot drives: the blue one (Johnno), like the solo select
    * screen's default. The rest follow round the roster from there.
    */
   private get firstKart(): number {
-    const i = this.origNames.indexOf('Koa');
+    const i = this.origNames.indexOf('Johnno');
     return i < 0 ? 0 : i;
   }
 
