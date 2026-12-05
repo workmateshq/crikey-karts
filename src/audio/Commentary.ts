@@ -33,6 +33,8 @@ const HYPE = ['bumper-to-bumper', 'absolute-stitch-up', 'big-rig', 'lizard-drink
 
 /** seconds after GO before the field has sorted itself out of the grid */
 const SETTLE = 6;
+/** seconds of silence before the announcer fills the dead air */
+const IDLE_CALL = 20;
 /** seconds between the lap chime and the lap call */
 const LAP_CALL_DELAY = 1;
 /** level the rest of the mix dips to while the announcer talks (~-5 dB) */
@@ -54,6 +56,9 @@ export class Commentary {
   private goAt = -1;
   private lastHype = -1e9;
   private hypeIdx = 0;
+  /** when the announcer last finished (or started) talking */
+  private lastSpoke = 0;
+  private lastFiller = '';
   private endIdx = (() => { try { return Number(localStorage.getItem('ck-end-call')) || 0; } catch { return 0; } })();
   /** carries across reloads so a fresh page doesn't always open on start-01 */
   private startIdx = (() => { try { return Number(localStorage.getItem('ck-start-call')) || 0; } catch { return 0; } })();
@@ -125,6 +130,7 @@ export class Commentary {
     src.connect(this.voiceIn);
     src.onended = () => {
       if (this.playing !== src) return;
+      this.lastSpoke = this.s.ctx.currentTime;
       this.playing = null;
       this.duck(false);
     };
@@ -148,6 +154,7 @@ export class Commentary {
     this.places.clear();
     this.swaps.length = 0;
     this.lastHype = -1e9;
+    this.lastSpoke = this.goAt;
     if (STARTS.length) {
       this.say(STARTS[this.startIdx % STARTS.length], true);
       this.startIdx++;
@@ -191,7 +198,19 @@ export class Commentary {
     }
     while (this.swaps.length && now - this.swaps[0] > SWAP_WINDOW) this.swaps.shift();
 
-    if (player.finished || now - this.goAt < SETTLE || now - this.lastHype < HYPE_COOLDOWN || this.playing) return;
+    if (player.finished || this.playing) return;
+    // Dead air: nothing said for a while, so throw in a random line (never the
+    // same one twice running).
+    if (now - this.lastSpoke > IDLE_CALL && HYPE.length) {
+      const pool = HYPE.filter((n) => n !== this.lastFiller);
+      const pick = pool[(Math.random() * pool.length) | 0];
+      if (this.say(pick)) {
+        this.lastFiller = pick;
+        this.lastSpoke = now;
+        return;
+      }
+    }
+    if (now - this.goAt < SETTLE || now - this.lastHype < HYPE_COOLDOWN) return;
     let pack = 0;
     for (const k of race.karts) if (k !== player && !k.finished && k.position.distanceTo(player.position) < PACK_NEAR) pack++;
     // each overtake flips two places, so 4 entries ≈ two overtakes
