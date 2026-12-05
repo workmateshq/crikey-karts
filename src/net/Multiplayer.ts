@@ -35,7 +35,6 @@ const SEND_HZ = 15;
 const PULL = 6;
 /** never extrapolate a pose further than this, seconds */
 const MAX_AGE = 0.3;
-const NAME_KEY = 'kartmates.name';
 /** after the host of a link room leaves, each guest waits its turn before re-entering */
 const HANDOVER_STAGGER_MS = 1500;
 
@@ -109,11 +108,17 @@ export class Multiplayer implements System, RaceNet {
   get isHost() { return this.net.isHost; }
   get myId() { return this.net.localId; }
 
-  get name(): string {
-    try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; }
-  }
-  set name(v: string) {
-    try { localStorage.setItem(NAME_KEY, cleanName(v)); } catch { /* private mode */ }
+  /**
+   * Crikey Karts: no name entry — everyone races as their kart's Aussie roster
+   * name. The room protocol still wants a name per peer, so send a fixed one
+   * (Room de-dupes it); nothing on screen shows it.
+   */
+  get name(): string { return 'Mate'; }
+  set name(_v: string) { /* names come from the roster */ }
+
+  /** the roster name of the kart a lobby slot drives */
+  rosterName(slot: number): string {
+    return this.origNames[this.kartForSlot(slot)] ?? `P${slot + 1}`;
   }
 
   /** wired by main.ts before boot */
@@ -226,15 +231,12 @@ export class Multiplayer implements System, RaceNet {
   }
 
   /**
-   * Solo race: the player's kart carries the name they typed on the title
-   * screen (if any); every other kart keeps its roster name.
+   * Solo race: every kart, the player's included, races under its roster
+   * name (Crikey Karts dropped name entry).
    */
-  applySoloName(kart: number) {
+  applySoloName(_kart: number) {
     if (!this.race) return;
-    const mine = this.name;
-    this.race.karts.forEach((k, i) => {
-      k.stats.name = i === kart && mine ? mine : (this.origNames[i] ?? k.stats.name);
-    });
+    this.race.karts.forEach((k, i) => { k.stats.name = this.origNames[i] ?? k.stats.name; });
   }
 
   /** am I marked ready for the next race? */
@@ -356,7 +358,7 @@ export class Multiplayer implements System, RaceNet {
     const mine = this.lineup.findIndex((p) => p?.id === this.myId);
     this.myKart = mine < 0 ? first : mine;
     this.race.karts.forEach((k, i) => {
-      k.stats.name = this.lineup[i] ? this.lineup[i].name : (this.origNames[i] ?? k.stats.name);
+      k.stats.name = this.origNames[i] ?? k.stats.name;
     });
     this.snaps.clear();
     this.guestPoses.clear();

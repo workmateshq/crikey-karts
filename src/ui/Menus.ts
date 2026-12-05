@@ -102,7 +102,6 @@ export class Menus {
   private resultTitle!: HTMLDivElement;
 
   // --- online (src/net/Multiplayer.ts) ---
-  private nameInput!: HTMLInputElement;
   private codeInput!: HTMLInputElement;
   private titleStatus!: HTMLDivElement;
   private titleButtons: HTMLDivElement[] = [];
@@ -338,7 +337,6 @@ export class Menus {
     switch (this.screen) {
       case 'title':
         if (mp.busy) return;
-        if (this.nameInput.value.trim()) mp.name = this.nameInput.value;
         this.selecting = true;
         this.ui('confirm');
         return;
@@ -628,25 +626,17 @@ export class Menus {
       for (const ev of ['keydown', 'keyup', 'keypress'] as const) i.addEventListener(ev, (e) => e.stopPropagation());
       return i;
     };
-    const nameRow = el('div', 'km-row', panel);
-    this.nameInput = field('km-name', 'Your name', 14);
-    this.nameInput.value = mp.name;
-    this.nameInput.addEventListener('input', () => { this.nameInput.classList.remove('km-bad'); });
-    nameRow.appendChild(this.nameInput);
-
     const row = el('div', 'km-row', panel);
     const solo = el('div', 'kr-btn km-btn', row, 'Race solo');
     solo.onclick = (e) => {
       e.stopPropagation();
       if (mp.busy) return;
-      if (this.nameInput.value.trim()) mp.name = this.nameInput.value;
       this.selecting = true;
     };
     const create = el('div', 'kr-btn km-btn', row, 'Create room');
     create.onclick = (e) => {
       e.stopPropagation();
-      const name = this.needName();
-      if (name) void mp.create(name);
+      void mp.create(mp.name);
     };
 
     const joinRow = el('div', 'km-row km-join', panel);
@@ -658,8 +648,7 @@ export class Menus {
       const code = this.codeInput.value;
       // A shared link room (/crikey-karts/mate): join it, or host it if it's empty.
       if (this.linkRoom && code === this.linkRoom) {
-        const name = this.needName();
-        if (name) void mp.enter(code, name);
+        void mp.enter(code, mp.name);
         return;
       }
       if (!/^[A-Z]{4}$/.test(code)) {
@@ -667,8 +656,7 @@ export class Menus {
         this.codeInput.focus();
         return;
       }
-      const name = this.needName();
-      if (name) void mp.join(code, name);
+      void mp.join(code, mp.name);
     };
     this.codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoin(); });
     joinRow.appendChild(this.codeInput);
@@ -678,8 +666,8 @@ export class Menus {
     this.titleButtons = [solo, create, join];
 
     // A shared link (?room=ABCD, or /crikey-karts/mate, which 404.html turns into
-    // ?room=mate) fills the room in. With a name already saved it goes straight
-    // in, like Roast Royale's link rooms; otherwise it asks for the name first.
+    // ?room=mate) fills the room in and goes straight in — there's no name to
+    // ask for any more, everyone races as their kart's roster name.
     const fromLink = (new URLSearchParams(location.search).get('room') || '').trim().toUpperCase();
     if (/^[A-Z0-9](?:[A-Z0-9-]{0,14}[A-Z0-9])$/.test(fromLink)) {
       this.linkRoom = fromLink;
@@ -689,23 +677,12 @@ export class Menus {
         // the letters-only filter above would mangle a room like "team-2"
         if (this.codeInput.value.toUpperCase() !== fromLink.slice(0, this.codeInput.value.length)) this.codeInput.maxLength = 4;
       });
-      if (mp.name) setTimeout(() => void mp.enter(fromLink, mp.name), 0);
-      else mp.status = `Enter your name, then Join room ${fromLink}`;
+      setTimeout(() => void mp.enter(fromLink, mp.name), 0);
     }
   }
 
   /** the room named in the link this page was opened with, if any */
   private linkRoom = '';
-
-  private needName(): string {
-    const name = this.nameInput.value.trim();
-    if (!name) {
-      this.nameInput.classList.add('km-bad');
-      this.nameInput.focus();
-      return '';
-    }
-    return name;
-  }
 
   private buildLobby() {
     const s = this.makeScreen('kr-s-lobby');
@@ -795,10 +772,11 @@ export class Menus {
         const img = document.createElement('img');
         img.className = 'km-avatar';
         img.alt = '';
-        img.src = avatarUrl(p.name);
+        const who = mp.rosterName(i);
+        img.src = avatarUrl(who);
         av.appendChild(img);
         av.insertAdjacentHTML('beforeend', DUNDEE_HAT_SVG);
-        el('div', 'km-slot-name', slot, p.name);
+        el('div', 'km-slot-name', slot, who);
         const tags = [p.id === mp.myId ? 'You' : '', p.id === l.hostId ? 'Host' : '', p.ready ? 'Ready' : ''].filter(Boolean).join(' · ');
         el('div', 'km-slot-tag', slot, tags);
       } else {
