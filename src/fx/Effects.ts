@@ -400,12 +400,19 @@ uniform vec3 uCam;
 uniform vec3 uSunDir;
 uniform float uBox;
 uniform float uFar;
+/** visibility everywhere / extra toward the sun (sun motes 0.07 / 0.85) */
+uniform float uBase;
+uniform float uSunK;
+/** steady drift, m/s (the outback dust rides the wind) */
+uniform vec3 uWind;
+uniform float uSize;
 attribute vec4 aSeed;
 varying float vA;
 varying vec2 vQ;
 
 void main() {
   vec3 base = aSeed.xyz * (2.0 * uBox);
+  base += uWind * uTime * (0.6 + aSeed.w * 0.8);
   float t = uTime * (0.10 + aSeed.w * 0.14);
   base += vec3(sin(t * 1.7 + aSeed.x * 41.0),
                sin(t * 1.1 + aSeed.y * 27.0) * 0.55,
@@ -419,12 +426,12 @@ void main() {
   // Motes only really exist when they are between you and the sun.
   float fs = pow(max(dot(vdir, uSunDir), 0.0), 3.5);
   // kept low: motes should read as haze in the light shafts, never a starfield
-  vA = (0.07 + 0.85 * fs)
+  vA = (uBase + uSunK * fs)
      * smoothstep(uFar, uFar * 0.45, dist)
      * smoothstep(0.7, 2.6, dist);
   if (vA < 0.002) { vQ = vec2(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 
-  float sz = (0.022 + aSeed.w * 0.045) * (1.0 + dist * 0.06);
+  float sz = (0.022 + aSeed.w * 0.045) * (1.0 + dist * 0.06) * uSize;
   vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   vec3 vert = p + camRight * (position.x * sz) + camUp * (position.y * sz);
@@ -453,7 +460,9 @@ class Motes {
   private readonly material: THREE.ShaderMaterial;
   private readonly geo: THREE.InstancedBufferGeometry;
 
-  constructor(count: number, box: number, far: number) {
+  constructor(count: number, box: number, far: number, opts: {
+    color?: THREE.Color; base?: number; sun?: number; wind?: THREE.Vector3; size?: number; additive?: boolean; name?: string;
+  } = {}) {
     this.geo = new THREE.InstancedBufferGeometry();
     this.geo.setAttribute('position', new THREE.Float32BufferAttribute(
       [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
@@ -469,16 +478,18 @@ class Motes {
         uTime: { value: 0 }, uCam: { value: new THREE.Vector3() },
         uSunDir: { value: new THREE.Vector3(0, 1, 0) },
         uBox: { value: box }, uFar: { value: far },
-        uColor: { value: C_SUNMOTE.clone().multiplyScalar(1.6) },
+        uColor: { value: opts.color ?? C_SUNMOTE.clone().multiplyScalar(1.6) },
         uGain: { value: 1 },
+        uBase: { value: opts.base ?? 0.07 }, uSunK: { value: opts.sun ?? 0.85 },
+        uWind: { value: opts.wind ?? new THREE.Vector3() }, uSize: { value: opts.size ?? 1 },
       },
       vertexShader: MOTE_VERT,
       fragmentShader: MOTE_FRAG,
       transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      blending: opts.additive === false ? THREE.NormalBlending : THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
     this.mesh = new THREE.Mesh(this.geo, this.material);
-    this.mesh.name = 'fx-motes';
+    this.mesh.name = opts.name ?? 'fx-motes';
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
     this.mesh.renderOrder = 13;
@@ -1192,6 +1203,7 @@ export class Effects implements System {
   private decals!: Decals;
   private rings!: Rings;
   private motes: Motes | null = null;
+  private redDust: Motes | null = null;
   private gulls: Gulls | null = null;
   private shimmer: Shimmer | null = null;
   private plumes!: Plumes;
@@ -1298,6 +1310,15 @@ export class Effects implements System {
       // shafts survives, at a quarter of the fill.
       this.motes = new Motes(Math.round(THREE.MathUtils.clamp(760 * dens, 90, 1200)), 26, 24);
       this.group.add(this.motes.mesh);
+      // Crikey Karts: red outback dust hanging in the air — fine ochre specks,
+      // faintly visible in every direction (a bit more against the sun),
+      // drifting on a light breeze. Normal blending, so they read as dust
+      // rather than light. Kept sparse and faint: atmosphere, not weather.
+      this.redDust = new Motes(Math.round(THREE.MathUtils.clamp(520 * dens, 70, 800)), 22, 20, {
+        color: new THREE.Color(0xa8502c), base: 0.16, sun: 0.3,
+        wind: new THREE.Vector3(1.1, 0.05, 0.45), size: 1.5, additive: false, name: 'fx-red-dust',
+      });
+      this.group.add(this.redDust.mesh);
       this.shimmer = new Shimmer();
       this.group.add(this.shimmer.mesh);
     }
@@ -4246,6 +4267,7 @@ export class Effects implements System {
     const cam = ctx.camera.position;
 
     if (this.motes) this.motes.update(now, cam, ctx.sunDirection, this.gain);
+    if (this.redDust) this.redDust.update(now, cam, ctx.sunDirection, 1);
     if (this.gulls) {
       _col.copy(this.sunColor).multiplyScalar(0.85).add(_col2.copy(this.skyColor).multiplyScalar(0.35));
       // Flush the low birds when the pack arrives. Tested against the flock
@@ -4326,6 +4348,7 @@ export class Effects implements System {
     this.decals?.dispose();
     this.rings?.dispose();
     this.motes?.dispose();
+    this.redDust?.dispose();
     this.gulls?.dispose();
     this.shimmer?.dispose();
     this.plumes?.dispose();

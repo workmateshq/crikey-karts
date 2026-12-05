@@ -22,6 +22,10 @@ import { getMaterials } from '../render/Materials';
 // Palette (ART_DIRECTION.md §3) and small math helpers
 // ---------------------------------------------------------------------------
 
+
+/** Crikey Karts: multiplier for every foliage material — muted, dry olive green */
+const OUTBACK_FOLIAGE = new THREE.Color(0.74, 0.7, 0.52);
+
 export const PAL = {
   sand: 0xe3c893,
   grass: 0x6f9b47,
@@ -4259,7 +4263,7 @@ export class MatLib {
     this.vergeDecal = this.std(T.vergeScuff(), { transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -5 }, 1.8);
     patchLod(this.vergeDecal, this.u);
 
-    this.flowerMat = this.foliage(T.flowers(), { alphaTest: 0.4, trans: 0.9, wind: true });
+    this.flowerMat = this.foliage(T.flowers(), { alphaTest: 0.4, trans: 0.9, wind: true, outback: false });
     this.netMat = new THREE.MeshStandardMaterial({ map: T.netWeave(), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.92, metalness: 0 });
     this.netMat.alphaToCoverage = true;
     this.all.push(this.netMat);
@@ -4297,10 +4301,15 @@ export class MatLib {
   private variantSeq = 0;
 
   /** Foliage materials are built on demand because Foliage owns their textures. */
-  foliage(map: THREE.Texture, opts: { alphaTest?: number; trans?: number; wind?: boolean; lod?: boolean; color?: number; vcol?: boolean } = {}): THREE.MeshStandardMaterial {
+  foliage(map: THREE.Texture, opts: { alphaTest?: number; trans?: number; wind?: boolean; lod?: boolean; color?: number; vcol?: boolean; outback?: boolean } = {}): THREE.MeshStandardMaterial {
+    const base = new THREE.Color(opts.color ?? 0xffffff);
+    // Crikey Karts: dry-country greens. Multiplying by a dull olive darkens the
+    // leaf textures and pulls their green toward red/yellow, which desaturates
+    // it: lush Mediterranean green becomes the dusty, muted green of the bush.
+    if (opts.outback !== false) base.multiply(OUTBACK_FOLIAGE);
     const m = new THREE.MeshStandardMaterial({
       map,
-      color: opts.color ?? 0xffffff,
+      color: base,
       // `vcol` is opt-in: only geometry that actually carries a `color`
       // attribute may ask for it, and only the palm frond does (its junction
       // AO). Turning it on globally would render every other foliage set black.
