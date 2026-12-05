@@ -64,7 +64,7 @@ export const ITEM_NAMES: Record<number, string> = {
   [ItemKind.TripleMushroom]: 'Triple Turbo',
   [ItemKind.GreenShell]: 'Boomerang',
   [ItemKind.RedShell]: 'Homing Boomerang',
-  [ItemKind.Banana]: 'Lemon',
+  [ItemKind.Banana]: 'Meat Pie',
   [ItemKind.Star]: 'Golden Hour',
   [ItemKind.Bolt]: 'Squall',
   [ItemKind.Bomb]: 'Harbour Mine',
@@ -467,6 +467,55 @@ function drawLemon(g: G) {
   fillKey(g, leaf, '#9ecf6a', '#41702c', -0.48, -0.20);
 }
 
+/**
+ * Meat pie — the dropped hazard. Side-on: fluted pastry case, a domed golden
+ * lid with a crimped edge, and a dollop of tomato sauce on top.
+ */
+function drawMeatPie(g: G) {
+  contact(g);
+  // pastry case: a tapered tin shape
+  const tin = new Path2D();
+  tin.moveTo(-0.44, -0.02);
+  tin.lineTo(0.44, -0.02);
+  tin.lineTo(0.36, 0.30);
+  tin.bezierCurveTo(0.34, 0.36, 0.30, 0.37, 0.24, 0.37);
+  tin.lineTo(-0.24, 0.37);
+  tin.bezierCurveTo(-0.30, 0.37, -0.34, 0.36, -0.36, 0.30);
+  tin.closePath();
+  fillKey(g, tin, '#f2c98a', '#a8692a', -0.02, 0.37);
+  // fluting on the case
+  g.save();
+  g.clip(tin);
+  g.strokeStyle = 'rgba(120,64,20,0.35)';
+  g.lineWidth = LW * 0.9;
+  for (let i = -3; i <= 3; i++) {
+    g.beginPath();
+    g.moveTo(i * 0.12, 0.0);
+    g.lineTo(i * 0.1, 0.37);
+    g.stroke();
+  }
+  g.restore();
+  // lid: domed, overhanging the case, crimped along its edge
+  const lid = new Path2D();
+  lid.moveTo(-0.47, 0.0);
+  lid.bezierCurveTo(-0.44, -0.24, 0.44, -0.24, 0.47, 0.0);
+  for (let i = 0; i <= 10; i++) {
+    const x = 0.47 - (i / 10) * 0.94;
+    lid.quadraticCurveTo(x + 0.047, 0.07, x, 0.02);
+  }
+  lid.closePath();
+  fillKey(g, lid, '#ffd98a', '#c27a26', -0.2, 0.06);
+  // sauce dollop
+  const sauce = new Path2D();
+  sauce.moveTo(-0.2, -0.13);
+  sauce.bezierCurveTo(-0.22, -0.26, -0.04, -0.33, 0.04, -0.27);
+  sauce.bezierCurveTo(0.08, -0.36, 0.24, -0.3, 0.2, -0.17);
+  sauce.bezierCurveTo(0.24, -0.1, 0.14, -0.08, 0.08, -0.11);
+  sauce.bezierCurveTo(0.0, -0.06, -0.14, -0.06, -0.2, -0.13);
+  sauce.closePath();
+  fillKey(g, sauce, '#ff5a3c', '#a3120c', -0.33, -0.07, LW * 0.9);
+}
+
 /** Golden Hour — the invulnerability item. The circuit's own light, weaponised. */
 function drawGoldenHour(g: G) {
   contact(g);
@@ -631,7 +680,7 @@ const TABLE: Record<number, (g: G) => void> = {
   [ItemKind.TripleMushroom]: drawTripleTurbo,
   [ItemKind.GreenShell]: drawGreenFloat,
   [ItemKind.RedShell]: drawRedFloat,
-  [ItemKind.Banana]: drawLemon,
+  [ItemKind.Banana]: drawMeatPie,
   [ItemKind.Star]: drawGoldenHour,
   [ItemKind.Bolt]: drawSquall,
   [ItemKind.Bomb]: drawMine,

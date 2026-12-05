@@ -662,6 +662,95 @@ function lemonPeelArt(S = 128): MatSet {
   return { geo: lathe(PEEL_PROFILE, 28), mat };
 }
 
+/**
+ * Crikey Karts' dropped hazard: a meat pie, sauce on top, sitting on the road.
+ * Lathed like the peel was — top crust, crimped rim, fluted pastry wall, flat
+ * base — with the base at the same ground gap (y ≈ -0.14) so it rests the same
+ * way. Profile runs top-centre -> rim -> wall -> base-centre.
+ */
+const PIE_PROFILE: number[][] = [
+  [0.000, 0.030], [0.080, 0.027], [0.150, 0.016], [0.210, -0.002],
+  [0.248, -0.018],
+  // crimped rim
+  [0.272, -0.020], [0.292, -0.034], [0.290, -0.054], [0.270, -0.064],
+  // pastry wall, tapering into the tin shape
+  [0.258, -0.080], [0.245, -0.112], [0.232, -0.138], [0.215, -0.150],
+  // base
+  [0.120, -0.152], [0.000, -0.152],
+];
+
+function meatPieArt(S = 128): MatSet {
+  const alb = pad(S);
+  const g = alb.g;
+  const N = PIE_PROFILE.length - 1;
+  const vAt = (i: number) => (i / N) * S;
+  // top crust: golden, darker toward the rim where it baked hardest
+  const top = g.createLinearGradient(0, 0, 0, vAt(4));
+  top.addColorStop(0, '#e8b25a');
+  top.addColorStop(0.7, '#d4913a');
+  top.addColorStop(1, '#b8722a');
+  g.fillStyle = top;
+  g.fillRect(0, 0, S, vAt(4));
+  // flecks of glaze and browning
+  g.globalAlpha = 0.3;
+  for (let i = 0; i < 140; i++) {
+    g.fillStyle = Math.random() > 0.5 ? '#f6d08a' : '#9a5a1e';
+    g.beginPath();
+    g.arc(Math.random() * S, Math.random() * vAt(4), 0.6 + Math.random() * 1.3, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+  // a dollop of tomato sauce off-centre on the lid (u wraps the lid, v is radius)
+  g.fillStyle = '#b3160f';
+  g.beginPath();
+  g.ellipse(S * 0.3, 0, S * 0.28, vAt(1.6), 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = 'rgba(255,140,120,0.55)';
+  g.beginPath();
+  g.ellipse(S * 0.24, vAt(0.4), S * 0.08, vAt(0.4), 0, 0, Math.PI * 2);
+  g.fill();
+  // crimped rim: deep bake
+  const rim = g.createLinearGradient(0, vAt(4), 0, vAt(8));
+  rim.addColorStop(0, '#a8621f');
+  rim.addColorStop(0.5, '#c98436');
+  rim.addColorStop(1, '#8c4f19');
+  g.fillStyle = rim;
+  g.fillRect(0, vAt(4), S, vAt(8) - vAt(4));
+  // pastry wall and base: paler shortcrust
+  const wall = g.createLinearGradient(0, vAt(8), 0, S);
+  wall.addColorStop(0, '#e7bf7c');
+  wall.addColorStop(0.6, '#d9a865');
+  wall.addColorStop(1, '#a8743c');
+  g.fillStyle = wall;
+  g.fillRect(0, vAt(8), S, S - vAt(8));
+
+  // height: crimp ridges round the rim, fluting down the wall, sauce raised
+  const height = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      let h = 0;
+      if (y >= vAt(4) && y < vAt(8)) h = Math.abs(Math.sin(u * Math.PI * 22)) * 0.5;
+      else if (y >= vAt(8) && y < vAt(12)) h = Math.abs(Math.sin(u * Math.PI * 30)) * 0.25;
+      else if (y < vAt(4)) h = (Math.sin(x * 0.9 + y * 1.3) * Math.sin(x * 0.4 - y * 0.7)) * 0.05;
+      const sx = (u - 0.3) / 0.28, sy = y / vAt(1.6);
+      if (sx * sx + sy * sy < 1) h += 0.2;
+      height[y * S + x] = h;
+    }
+  }
+  const mat = new THREE.MeshPhysicalMaterial({
+    map: padTexture(alb, true),
+    normalMap: normalFromHeight(height, S, 1.5),
+    normalScale: new THREE.Vector2(0.6, 0.6),
+    metalness: 0,
+    roughness: 0.62,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.45,
+    side: THREE.DoubleSide,
+  });
+  return { geo: lathe(PIE_PROFILE, 32), mat };
+}
+
 function bananaArt(S = 128): MatSet {
   const alb = pad(S);
   const g = alb.g;
@@ -952,8 +1041,8 @@ export class Projectiles {
       // Crikey Karts: boomerangs (hubCapArt kept for reference only)
     this.art.set(ItemKind.GreenShell, boomerangArt('#3fbf52', '#1f5a2a', big));
     this.art.set(ItemKind.RedShell, boomerangArt('#e8433f', '#7a1a1c', big));
-    // Kartmates: a lemon peel on the track, matching the Lemon HUD icon
-    this.art.set(ItemKind.Banana, lemonPeelArt(small));
+    // Crikey Karts: a dropped meat pie (with sauce) on the track, matching the Meat Pie HUD icon
+    this.art.set(ItemKind.Banana, meatPieArt(small));
     this.art.set(ItemKind.Bomb, bombArt(small));
 
     for (const a of this.art.values()) {
