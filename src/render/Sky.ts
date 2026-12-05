@@ -544,6 +544,17 @@ const FOG_CHROMA_RATE = 1.85;
  *  than becoming a flat sky-coloured hole in the horizon. */
 const FOG_CHROMA_MAX = 0.96;
 
+// Crikey Karts: a faint red-dust haze hugging the ground in the distance — the
+// outback's suspended bulldust. Its own thin layer (scale height ~10 m) so it
+// pools low and lets anything standing up out of it (ranges, roofs, gum
+// crowns) keep their colour; nothing within DUST_START is touched.
+const DUST_DENSITY = 0.0016;
+const DUST_HEIGHT = 10;
+const DUST_START = 50;
+const DUST_MAX = 0.34;
+/** ochre, relative — scaled by the haze's own brightness so it's lit like the air */
+const DUST_TINT = 'vec3( 1.32, 0.78, 0.5 )';
+
 /**
  * Cascade splits, art bible §2. Two maps: the near one carries 12/45, the far
  * one 160/500. The near extent is smaller than it used to be (65) because it no
@@ -1006,6 +1017,19 @@ ${hazeGlsl(model, 'krFogHaze')}
 	float krChroma = min( fogFactor * ${glslFloat(FOG_CHROMA_RATE)}, ${glslFloat(FOG_CHROMA_MAX)} );
 
 	gl_FragColor.rgb = mix( mix( gl_FragColor.rgb, krDrained, krChroma ), krHazeCol, fogFactor );
+
+	// Low red dust (see DUST_*): same analytic Beer integral as above, on a
+	// much shallower profile, laid over the aerial perspective.
+	float krDd = max( vFogDepth - ${glslFloat(DUST_START)}, 0.0 );
+	float krDy0 = clamp( cameraPosition.y, -5.0, 200.0 );
+	float krDy1 = clamp( cameraPosition.y + krSlope * krDd, -5.0, 200.0 );
+	float krDe0 = exp( -krDy0 * ${glslFloat(1 / DUST_HEIGHT)} );
+	float krDe1 = exp( -krDy1 * ${glslFloat(1 / DUST_HEIGHT)} );
+	float krDdy = krDy1 - krDy0;
+	float krDAvg = abs( krDdy ) < 0.5 ? 0.5 * ( krDe0 + krDe1 ) : ( krDe0 - krDe1 ) * ${glslFloat(DUST_HEIGHT)} / krDdy;
+	float krDust = min( 1.0 - exp( -${glslFloat(DUST_DENSITY)} * krDAvg * krDd ), ${glslFloat(DUST_MAX)} );
+	krDust *= 1.0 - krInterior;
+	gl_FragColor.rgb = mix( gl_FragColor.rgb, ${DUST_TINT} * krHazeL, krDust );
 
 #endif
 `,
