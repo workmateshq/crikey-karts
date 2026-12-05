@@ -1314,9 +1314,10 @@ export class Effects implements System {
       // faintly visible in every direction (a bit more against the sun),
       // drifting on a light breeze. Normal blending, so they read as dust
       // rather than light. Kept sparse and faint: atmosphere, not weather.
-      this.redDust = new Motes(Math.round(THREE.MathUtils.clamp(520 * dens, 70, 800)), 22, 20, {
-        color: new THREE.Color(0xa8502c), base: 0.16, sun: 0.3,
-        wind: new THREE.Vector3(1.1, 0.05, 0.45), size: 1.5, additive: false, name: 'fx-red-dust',
+      // (doubled up: ~2.3x the specks, a touch bigger and more visible)
+      this.redDust = new Motes(Math.round(THREE.MathUtils.clamp(1200 * dens, 160, 1800)), 22, 20, {
+        color: new THREE.Color(0xa8502c), base: 0.26, sun: 0.4,
+        wind: new THREE.Vector3(1.1, 0.05, 0.45), size: 1.8, additive: false, name: 'fx-red-dust',
       });
       this.group.add(this.redDust.mesh);
       this.shimmer = new Shimmer();
