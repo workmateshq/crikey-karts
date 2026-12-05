@@ -7,21 +7,26 @@
  * music bus, which means the pause duck and the drift/boost sidechain
  * (`musicDuck` / `musicSide`) still pull it back where they always did.
  */
-import type { Synth } from './Synth';
+import { OUTPUT_TRIM, type Synth } from './Synth';
 
 const TRACK_URL = `${import.meta.env.BASE_URL}daljit_kundi-the-outerworld-under-the-stars.mp3`;
 
-/** a finished mp3 is mastered far hotter than the old score's buses */
-const LEVEL_MENU = 0.55;
-const LEVEL_RACE = 1.1;
+/**
+ * Gains on the music bus. A finished mp3 is mastered far hotter than the old
+ * score's buses, and the bus is then scaled by the synth chain (music bus ×
+ * mix × output trim × master, about 0.14 at defaults). The menus don't use a
+ * fixed number: they match what the loading screen was playing (EARLY_VOLUME,
+ * straight out of the element), so the song doesn't drop when the game loads.
+ */
+const LEVEL_RACE = 1.8;
 /** the finish and results screens: the song is the loudest thing in the mix */
-const LEVEL_RESULTS = 1.6;
+const LEVEL_RESULTS = 2.8;
 /** under the pause menu */
 const DUCKED = 0.22;
 const EPS = 0.0001;
 
 /** level while the track plays straight out of the element, before the mixer takes it */
-const EARLY_VOLUME = 0.5;
+const EARLY_VOLUME = 0.42;
 
 let shared: HTMLAudioElement | null = null;
 
@@ -87,10 +92,16 @@ export class Music {
     this.el = el;
   }
 
+  /** bus gain that comes out as loud as the element played at EARLY_VOLUME */
+  private get menuLevel() {
+    const chain = this.s.music.gain.value * this.s.mix.gain.value * OUTPUT_TRIM * this.s.master.gain.value;
+    return chain > 0.01 ? Math.min(4, EARLY_VOLUME / chain) : LEVEL_RACE;
+  }
+
   private get level() {
     if (this.ducked) return DUCKED * LEVEL_RACE;
     if (this.results) return LEVEL_RESULTS;
-    return this.full ? LEVEL_RACE : LEVEL_MENU;
+    return this.full ? LEVEL_RACE : this.menuLevel;
   }
 
   start() {
@@ -98,7 +109,7 @@ export class Music {
     this.running = true;
     // Already playing from the loading screen: take over at the level it had,
     // so the hand-off into the mixer is seamless.
-    if (this.el && !this.el.paused) this.out.gain.value = EARLY_VOLUME;
+    if (this.el && !this.el.paused) this.out.gain.value = this.menuLevel;
     // Audio.ts only builds us after a user gesture, so play() is allowed; a
     // refusal just means silence until the next gesture resumes the context.
     void this.el?.play().catch(() => { /* autoplay refused */ });

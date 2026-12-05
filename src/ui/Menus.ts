@@ -10,7 +10,7 @@
  *
  * `?ui=title|select|pause|results` forces a screen, for capture and review.
  */
-import { RaceState, type Ctx, type IKart, type KartStats } from '../types';
+import { RaceState, type Ctx, type IKart } from '../types';
 import { el, formatClock, ordinalSuffix, cssColor, clamp } from './uiUtil';
 import { ControlsMenu } from './ControlsMenu';
 import { mp, avatarUrl } from '../net/Multiplayer';
@@ -18,15 +18,6 @@ import type { Race } from '../game/Race';
 import { TRACKS, applyTrack, savedTrack, saveTrack, type TrackId } from '../game/Tracks';
 
 export type ScreenName = 'none' | 'title' | 'select' | 'lobby' | 'pause' | 'results';
-
-/** Stat display ranges — the roster multipliers live inside these. */
-const STAT_RANGE: [number, number] = [0.74, 1.24];
-const STATS: { key: keyof KartStats; label: string }[] = [
-  { key: 'topSpeedMul', label: 'Speed' },
-  { key: 'accelMul', label: 'Accel' },
-  { key: 'handlingMul', label: 'Handling' },
-  { key: 'weightMul', label: 'Weight' },
-];
 
 /**
  * The Kartmates wordmark (public/logo.svg). BASE_URL so it resolves under a
@@ -66,7 +57,6 @@ export class Menus {
   private localTitle = false;
 
   private selected = 0;
-  private cards: HTMLDivElement[] = [];
   private buttons: { pause: HTMLDivElement[]; results: HTMLDivElement[] } = { pause: [], results: [] };
   private btnIndex = 0;
 
@@ -85,7 +75,6 @@ export class Menus {
   private titleGlyphs!: HTMLDivElement;
   private touchCopy: boolean | null = null;
 
-  private rosterEl!: HTMLDivElement;
   private standingsEl!: HTMLDivElement;
   /** the in-race running order, shown on the pause screen (see buildPause) */
   private pauseOrderEl!: HTMLDivElement;
@@ -140,7 +129,8 @@ export class Menus {
     this.root.addEventListener('pointerdown', (e) => {
       if (!this.blocking) return;
       const t = e.target as HTMLElement;
-      if (t.closest('.kr-btn, .kr-card, .km-panel, input')) return;
+      // .km-track: picking a course must not also count as "tap to start"
+      if (t.closest('.kr-btn, .kr-card, .km-track, .km-panel, input')) return;
       // The title and lobby screens are forms now; a stray tap must not start
       // a solo race or the room's race.
       if (this.screen === 'title' || this.screen === 'lobby' || this.screen === 'results') return;
@@ -309,8 +299,9 @@ export class Menus {
 
   private nav(dir: number) {
     if (this.screen === 'select') {
-      this.selected = (this.selected + dir + this.cards.length) % this.cards.length;
-      this.syncCards();
+      // arrows switch the course (there's no racer to pick: you're the blue kart)
+      const i = TRACKS.findIndex((t) => t.id === this.soloTrack);
+      this.pickSoloTrack(TRACKS[(i + dir + TRACKS.length) % TRACKS.length].id);
     } else if (this.screen === 'pause' || this.screen === 'results') {
       const list = this.visible(this.screen === 'pause' ? this.buttons.pause : this.buttons.results);
       this.btnIndex = (this.btnIndex + dir + list.length) % list.length;
@@ -449,13 +440,13 @@ export class Menus {
    * Two-up circuit picker. Returns a sync function: which one is lit, and
    * whether this player may change it (online, only the host can).
    */
-  private trackPicker(parent: HTMLElement, onPick: (id: TrackId) => void) {
+  private trackPicker(parent: HTMLElement, onPick: (id: TrackId) => void, heading = true) {
+    if (heading) el('div', 'km-tracks-title kr-stage', parent, 'Choose the course');
     const row = el('div', 'km-tracks kr-stage', parent);
     const opts = TRACKS.map((t) => {
       const o = el('div', 'km-track', row);
       o.dataset.track = t.id;
       el('div', 'km-track-name', o, t.name);
-      el('div', 'km-track-blurb', o, t.blurb);
       o.onclick = (e) => {
         e.stopPropagation();
         if (row.classList.contains('locked')) return;
@@ -473,60 +464,30 @@ export class Menus {
   private buildSelect() {
     const s = this.makeScreen('kr-s-select');
     const inner = s.firstElementChild as HTMLDivElement;
+    // Kartmates: no racer step. You drive the kart you're given (blue in solo),
+    // so this screen is just the course.
     const head = el('div', 'kr-stage', inner);
-    el('div', 'kr-title kr-gold', head, 'Choose your racer');
-    this.selectTracks = this.trackPicker(inner, (id) => {
-      this.soloTrack = id;
-      saveTrack(id);
-      this.selectTracks(id, true);
-    });
+    el('div', 'kr-title kr-gold', head, 'Choose the course');
+    this.selectTracks = this.trackPicker(inner, (id) => this.pickSoloTrack(id), false);
     this.selectTracks(this.soloTrack, true);
-    this.rosterEl = el('div', 'kr-roster kr-stage', inner);
+    inner.classList.add('km-select-course');
     const go = el('div', 'kr-menu-list kr-stage', inner);
     const btn = el('div', 'kr-btn sel', go, 'Start race');
     btn.onclick = () => this.startRace(this.ctx);
     return s;
   }
 
-  private fillRoster(ctx: Ctx) {
-    // Kartmates: the select screen opens on the blue kart (Koa), not the red.
-    const blue = ctx.race.karts.findIndex((k) => k.stats.name === 'Koa');
-    if (blue >= 0) ctx.race.selectKart(blue);
-    const karts = ctx.race.karts;
-    this.rosterEl.textContent = '';
-    this.cards.length = 0;
-    karts.forEach((k, i) => {
-      const c = el('div', 'kr-card', this.rosterEl);
-      const col = cssColor(k.stats.color);
-      c.style.setProperty('--c', col);
-      const chip = el('div', 'kr-card-chip', c);
-      el('div', 'kr-card-init', chip, k.stats.name.charAt(0).toUpperCase());
-      if (k.isPlayer) el('div', 'kr-card-you', c, 'You');
-      el('div', 'kr-card-name', c, k.stats.name);
-      const stats = el('div', 'kr-stats', c);
-      for (const def of STATS) {
-        const row = el('div', 'kr-stat', stats);
-        el('span', undefined, row, def.label);
-        const bar = el('div', 'kr-bar', row);
-        const raw = k.stats[def.key] as number;
-        const v = clamp((raw - STAT_RANGE[0]) / (STAT_RANGE[1] - STAT_RANGE[0]), 0.08, 1);
-        const fill = el('i', undefined, bar);
-        // staggered so the bars cascade rather than snapping in together
-        fill.style.setProperty('--v', (v * 100).toFixed(1) + '%');
-        fill.style.transitionDelay = (0.12 + i * 0.04 + STATS.indexOf(def) * 0.06).toFixed(2) + 's';
-      }
-      c.onclick = () => { this.selected = i; this.syncCards(); };
-      this.cards.push(c);
-    });
-    this.selected = karts.findIndex((k) => k.isPlayer);
-    if (this.selected < 0) this.selected = 0;
-    this.syncCards();
+  private pickSoloTrack(id: TrackId) {
+    this.soloTrack = id;
+    saveTrack(id);
+    this.selectTracks(id, true);
   }
 
-  private syncCards() {
-    for (let i = 0; i < this.cards.length; i++) {
-      this.cards[i].classList.toggle('sel', i === this.selected);
-    }
+  /** Kartmates: solo, you're always the blue kart (Koa) */
+  private fillRoster(ctx: Ctx) {
+    const blue = ctx.race.karts.findIndex((k) => k.stats.name === 'Koa');
+    if (blue >= 0) ctx.race.selectKart(blue);
+    this.selected = Math.max(0, ctx.race.karts.findIndex((k) => k.isPlayer));
   }
 
   /**

@@ -2474,10 +2474,10 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
 .kr-btn.km-waiting { filter: saturate(0.6); opacity: 0.85; }
 
 /* circuit picker: select screen (solo) and lobby (host picks, guests see it) */
-.km-tracks { display: flex; gap: 1.2vmin; justify-content: center; margin: 0.6vmin 0 1.6vmin; }
+.km-tracks { display: flex; gap: 1.2vmin; justify-content: center; margin: 0.4vmin 0 1.6vmin; }
 .km-track {
   min-width: 22vmin;
-  padding: 1vmin 2vmin;
+  padding: 1.3vmin 2vmin;
   border-radius: 1.4vmin;
   background: rgba(14, 30, 58, 0.62);
   border: 0.25vmin solid rgba(120, 180, 255, 0.22);
@@ -2487,7 +2487,8 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
 }
 .km-track:hover { border-color: rgba(140, 200, 255, 0.55); }
 .km-track.on { background: rgba(46, 120, 220, 0.55); border-color: #8fd0ff; box-shadow: 0 0 2vmin rgba(80, 170, 255, 0.35); }
-.km-track-name { font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; font-size: 1.9vmin; color: #fff; }
+.km-track-name { font-weight: 800; letter-spacing: 0.02em; font-size: 2.2vmin; color: #fff; }
+.km-tracks-title { text-align: center; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; font-size: 1.5vmin; color: rgba(220, 234, 255, 0.75); margin-top: 0.4vmin; }
 .km-track-blurb { font-size: 1.3vmin; opacity: 0.72; margin-top: 0.3vmin; color: #dbe9ff; }
 .km-tracks.locked .km-track { cursor: default; }
 .km-tracks.locked .km-track:not(.on) { opacity: 0.4; }
@@ -2532,3 +2533,48 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
   color: rgba(255, 228, 196, 0.55);
 }
 .kr-rel-lbl:empty { display: none; }
+
+/* solo: the course is the whole screen now (no racer step) */
+.km-select-course .km-tracks { gap: 2.4vmin; margin: 2.6vmin 0 3.4vmin; }
+.km-select-course .km-track { min-width: 34vmin; padding: 4.2vmin 3vmin; border-radius: 2vmin; }
+.km-select-course .km-track.on { transform: scale(1.04); }
+.km-select-course .km-track-name { font-size: 3.6vmin; }
+
+/* ==========================================================================
+   KARTMATES — blue race HUD
+   ==========================================================================
+   Same move as the blue menus above, for the in-race plates (time, lap,
+   position, item, speed, toasts): the warm-ink body, its rim, the cast
+   shadow and the type contour all go navy so the HUD matches the lobby. */
+:root, .kr {
+  --plate-bg: linear-gradient(179deg, #2f5596 0%, #1d3a70 30%, #12264d 66%, #0a1631 100%);
+  --plate-rim: linear-gradient(
+      177deg,
+      rgba(200, 228, 255, 0.85) 0%,
+      rgba(140, 190, 255, 0.42) 16%,
+      rgba(70, 110, 180, 0.40) 46%,
+      rgba(6, 12, 30, 0.85) 100%);
+  --plate-shadow:
+    drop-shadow(0 0.16vmin 0.28vmin rgba(4, 10, 26, 0.5))
+    drop-shadow(0 1.0vmin 2.0vmin rgba(4, 10, 26, 0.36));
+  --ink-2: #0b1430;
+  --ink-warm: #0a1430;
+  --ink-c: rgba(6, 14, 36, 0.93);
+  --paper: #f2f8ff;
+  --dim: rgba(205, 225, 255, 0.7);
+}
+.kr-plate::before, .kr-lap::before, .kr-timer::before, .kr-pos::before,
+.kr-item-frame::before, .kr-speed-face::before, .kr-pill::before, .kr-toast::before {
+  box-shadow: inset 0 -0.55vmin 1.3vmin rgba(110, 170, 255, 0.16);
+}
+.kr-well, .kr-item-frame::after {
+  background: rgba(4, 12, 32, 0.55);
+  box-shadow: inset 0 0.35vmin 0.9vmin rgba(2, 6, 20, 0.68), inset 0 -0.12vmin 0 rgba(170, 210, 255, 0.16);
+}
+.kr-count-stage::before {
+  background: radial-gradient(closest-side, rgba(6, 14, 38, 0.55) 0%, rgba(6, 14, 38, 0.26) 46%, rgba(6, 14, 38, 0) 76%);
+}
+.kr-count-lights {
+  background: linear-gradient(180deg, rgba(40, 72, 132, 0.8), rgba(8, 16, 40, 0.92));
+  box-shadow: 0 0 0 1.5px rgba(170, 210, 255, 0.32), 0 0.5vmin 1.6vmin rgba(4, 10, 26, 0.6);
+}

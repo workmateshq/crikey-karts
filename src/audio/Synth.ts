@@ -58,6 +58,9 @@ const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi 
 /** MIDI note number → Hz, A4 = 69 = 440 Hz. */
 export const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
+/** the output trim after the limiter (see below); Music reads it to match levels */
+export const OUTPUT_TRIM = 0.62;
+
 export class Synth {
   readonly ctx: AudioContext;
 
@@ -123,7 +126,7 @@ export class Synth {
     // the opposite of what a tier tone needs to do. Measured at the new staging
     // the full pile-up peaks at 0.86 with zero samples over full scale.
     const trim = ac.createGain();
-    trim.gain.value = 0.62;
+    trim.gain.value = OUTPUT_TRIM;
     trim.connect(safety);
 
     const limiter = ac.createDynamicsCompressor();

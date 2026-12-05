@@ -17,6 +17,8 @@ const PEER_PREFIX = 'kartmates-v1-';
 const CONNECT_TIMEOUT_MS = 12000;
 /** once the matchmaking server has answered, how long to wait for the room's host */
 const HOST_TIMEOUT_MS = 8000;
+/** backup names a link room falls back to when a stale host holds the first */
+const LINK_SLOTS = 4;
 const SERVER_UNREACHABLE =
   "Couldn't reach the matchmaking server. A work network, VPN or ad blocker may be blocking it.";
 const HOST_UNREACHABLE =
@@ -36,7 +38,7 @@ export function normaliseRoomName(name: unknown): string | null {
   return ROOM_NAME_RE.test(upper) ? upper : null;
 }
 
-export type JoinResult = ({ ok: true; playerId: string } & LobbyPayload) | { ok: false; error: string; notFound?: boolean };
+export type JoinResult = ({ ok: true; playerId: string } & LobbyPayload) | { ok: false; error: string; notFound?: boolean; hostGone?: boolean };
 type Handler = (data: any) => void;
 
 let iceServersPromise: Promise<RTCIceServer[]> | null = null;
@@ -175,21 +177,35 @@ export class Net {
    * empty; one wins the name and the other joins them on the next pass.
    */
   async enter(room: string, name: string): Promise<JoinResult> {
-    const code = normaliseRoomName(room);
-    if (!code) return { ok: false, error: 'Room names are 2-16 letters, numbers or dashes.' };
+    const base = normaliseRoomName(room);
+    if (!base) return { ok: false, error: 'Room names are 2-16 letters, numbers or dashes.' };
     const gen = this.leaves;
-    for (let tries = 0; tries < 4; tries++) {
-      if (gen !== this.leaves) return { ok: false, error: 'Cancelled.' };
-      const res = await this.join(code, name);
-      if (res.ok || !(res as { notFound?: boolean }).notFound) return res;
-      const mine = this.attempt;
-      const made = await this.tryCreate(name, await getIceServers(), mine, code);
-      if (made !== 'taken') return made;
-      if (mine !== this.attempt) return { ok: false, error: 'Cancelled.' };
-      this.dispatch('status', 'Someone just opened the room. Joining them...');
-      await new Promise((r) => setTimeout(r, 800 + Math.random() * 700));
+    // A host that closed its tab can leave its name held on the matchmaking
+    // server for a while, answering to nobody. Rather than strand everyone on
+    // the title screen, the link room has backup slots (MATE, MATE-2, ...):
+    // everyone walks them in the same order, so they still end up together.
+    let last: JoinResult = { ok: false, error: "Couldn't get into the room. Try again in a moment." };
+    for (let slot = 1; slot <= LINK_SLOTS; slot++) {
+      const code = slot === 1 ? base : normaliseRoomName(`${base.slice(0, 13)}-${slot}`);
+      if (!code) break;
+      for (let tries = 0; tries < 4; tries++) {
+        if (gen !== this.leaves) return { ok: false, error: 'Cancelled.' };
+        const res = await this.join(code, name);
+        if (res.ok) return res;
+        last = res;
+        if ((res as { hostGone?: boolean }).hostGone) break;          // try the next slot
+        if (!(res as { notFound?: boolean }).notFound) return res;    // server unreachable etc.
+        const mine = this.attempt;
+        const made = await this.tryCreate(name, await getIceServers(), mine, code);
+        if (made !== 'taken') return made;
+        if (mine !== this.attempt) return { ok: false, error: 'Cancelled.' };
+        this.dispatch('status', 'Someone just opened the room. Joining them...');
+        await new Promise((r) => setTimeout(r, 800 + Math.random() * 700));
+      }
+      if (!(last as { hostGone?: boolean }).hostGone) break;
+      this.dispatch('status', 'That room went quiet. Trying another...');
     }
-    return { ok: false, error: "Couldn't get into the room. Try again in a moment." };
+    return last.ok ? last : { ok: false, error: "Couldn't get into the room. Try again in a moment." };
   }
 
   private tryCreate(name: string, ice: RTCIceServer[], mine: number, fixed?: string): Promise<JoinResult | 'taken'> {
@@ -263,7 +279,7 @@ export class Net {
         if (this.peer !== p) return;
         stage = 'host';
         clearTimeout(timer);
-        timer = setTimeout(() => finish({ ok: false, error: HOST_UNREACHABLE }), HOST_TIMEOUT_MS);
+        timer = setTimeout(() => finish({ ok: false, hostGone: true, error: HOST_UNREACHABLE }), HOST_TIMEOUT_MS);
         this.dispatch('status', 'Looking for the room...');
         const conn = p.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
         this.hostConn = conn;
@@ -291,7 +307,7 @@ export class Net {
             this.dispatch('disconnect', 'The host left, so the room has closed.');
             return;
           }
-          finish({ ok: false, error: HOST_UNREACHABLE });
+          finish({ ok: false, hostGone: true, error: HOST_UNREACHABLE });
         });
       });
       p.on('error', (err: any) => {
