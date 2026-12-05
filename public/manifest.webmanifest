@@ -1,6 +1,6 @@
 {
-  "name": "Kart Royale",
-  "short_name": "Kart Royale",
+  "name": "Kartmates",
+  "short_name": "Kartmates",
   "description": "A kart racer with no art assets — every texture, mesh and sound generated in code.",
   "start_url": "/",
   "scope": "/",

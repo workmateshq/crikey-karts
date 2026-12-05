@@ -2277,6 +2277,44 @@ export class Kart implements IKart {
   // ---------------------------------------------------------------------------
   // commands from other systems
   // ---------------------------------------------------------------------------
+  //  Online play (src/net/Multiplayer.ts)
+  // ---------------------------------------------------------------------------
+
+  /** heading, radians — sent in a pose so a remote copy can face the same way */
+  get netYaw(): number {
+    return this.yaw;
+  }
+
+  /**
+   * Pull a kart that someone else drives toward where its owner says it is.
+   *
+   * The remote copy keeps running the real chassis on the owner's last inputs,
+   * which is what keeps its wheels, drift and dust alive between packets; this
+   * only bleeds the drift out of it. `a` is the blend for this frame (0..1).
+   * Beyond `snapDist` it is too far gone to blend and jumps — a respawn, or a
+   * packet gap — keeping its timers, unlike `placeAt`.
+   */
+  netCorrect(pos: THREE.Vector3, vel: THREE.Vector3, yaw: number, t: number, a: number, snapDist = 8) {
+    if (!Number.isFinite(pos.x) || !Number.isFinite(yaw)) return;
+    const far = this.position.distanceToSquared(pos) > snapDist * snapDist;
+    if (far) {
+      a = 1;
+      this.t = t;
+      this.lastGoodT = t;
+      this.yawRate = 0;
+      this.suspension.reset();
+    }
+    this.position.lerp(pos, a);
+    this.velocity.lerp(vel, a);
+    let d = yaw - this.yaw;
+    d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
+    this.yaw += d * a;
+    if (far) {
+      this.updateBasis(1);
+      this.object.position.copy(this.position);
+      this.object.quaternion.copy(this.quaternion);
+    }
+  }
 
   applyBoost(seconds: number, strength = 1.18) {
     if (!Number.isFinite(seconds) || seconds <= 0) return;

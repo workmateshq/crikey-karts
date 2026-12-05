@@ -3631,6 +3631,11 @@ export class Scenery implements System {
    * answer then is no board at all, not a duplicate.
    */
   private signCell(i: number, d: number): THREE.Vector4 | null {
+    // Kartmates: no lettered trackside boards (SUNSET, TURBO, MARINA...). Every
+    // sign placement asks for a cell here and skips itself on null — the fence
+    // banner is dropped, the gantry slot falls through to the cypress trio, and
+    // sponsorBoard's culled slots still get their flags and crate stacks.
+    if (Scenery.NO_SIGNS) return null;
     const L = this.ctx.track.length || 1;
     const near = (cell: number) =>
       this.signHistory.some((h) => {
@@ -3650,6 +3655,7 @@ export class Scenery implements System {
   }
 
   private signSeq = 0;
+  private static readonly NO_SIGNS = true;
 
   /**
    * ==========================================================================

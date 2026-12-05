@@ -87,6 +87,21 @@ const GRID_MARGIN = 2.6;
 /** how far above the road surface a grid slot is placed, along the surface normal */
 const GRID_LIFT = 0.7;
 
+/**
+ * Online play (src/net/Multiplayer.ts). When set, some karts are driven by
+ * other browsers: they run the chassis on their owner's inputs and are pulled
+ * toward the owner's reported pose, and the AI, rubber band and watchdogs leave
+ * them alone. Null in a solo race, which is exactly the game as it was.
+ */
+export interface RaceNet {
+  /** true if another browser drives this kart (a mate, or a bot on a guest) */
+  isRemote(id: number): boolean;
+  /** latest inputs from the kart's owner */
+  input(id: number): { steer: number; throttle: number; brake: number; drift: boolean };
+  /** nudge the kart toward its owner's latest pose, before it steps */
+  correct(k: Kart, dt: number): void;
+}
+
 interface Progress {
   /** -1 = formed up behind the line, 0 = on lap 1 */
   lapIndex: number;
@@ -204,6 +219,10 @@ export class Race implements IRace {
   private pauseThrottleClear = false;
   /** index into `karts` the human drives; see `selectKart` */
   private selected = 0;
+  /** see `RaceNet` */
+  net: RaceNet | null = null;
+  /** the command each kart was actually driven with last frame — what a pose sends */
+  readonly cmds: { steer: number; throttle: number; brake: number; drift: boolean }[] = [];
 
   // ---------------------------------------------------------------- lifecycle
 
@@ -219,6 +238,7 @@ export class Race implements IRace {
         wrongT: 0, badT: 0, stuckT: 0, respawnT: 0, hold: 0, effort: 0,
       });
       this.standings.push(k);
+      this.cmds.push({ steer: 0, throttle: 0, brake: 0, drift: false });
     }
     this.player = this.karts[0];
     this.selected = 0;
@@ -310,7 +330,8 @@ export class Race implements IRace {
    * owns pole trade places, so the human always starts at the front.
    */
   private slotFor(i: number): number {
-    if (this.selected === 0) return i;
+    // Online, every browser must form the same grid: slot = kart.
+    if (this.net || this.selected === 0) return i;
     if (i === this.selected) return 0;
     if (i === 0) return this.selected;
     return i;
@@ -378,6 +399,8 @@ export class Race implements IRace {
    * all), left the race suspended for good.
    */
   setPaused(paused: boolean) {
+    // Online the race cannot stop for one player; the pause screen is an overlay.
+    if (this.net) return;
     if (paused) {
       if (this.state === RaceState.Racing || this.state === RaceState.Countdown) {
         this.prePause = this.state;
@@ -404,7 +427,7 @@ export class Race implements IRace {
     // --- pause --------------------------------------------------------------
     // The pause menu is owned by the UI, which toggles its own copy off the
     // same button edge; both sides therefore agree on every press.
-    const pausePressed = input.pausePressed && !this.pauseEdge;
+    const pausePressed = input.pausePressed && !this.pauseEdge && !this.net;
     this.pauseEdge = input.pausePressed;
     if (pausePressed) {
       if (this.state === RaceState.Racing || this.state === RaceState.Countdown) {
@@ -464,8 +487,18 @@ export class Race implements IRace {
       const k = this.karts[i];
       const p = this.prog[i];
       let steer = 0, throttle = 0, brake = 0, drift = false;
+      const remote = this.net !== null && this.net.isRemote(i);
 
-      if (p.respawnT > 0) {
+      if (remote) {
+        // Driven from another browser: its owner's inputs, then a pull toward
+        // the pose they reported. The owner already did the AI, items and
+        // respawns for it.
+        if (rolling || this.state === RaceState.Countdown) {
+          const cmd = this.net!.input(i);
+          steer = cmd.steer; throttle = cmd.throttle; brake = cmd.brake; drift = cmd.drift;
+        }
+        this.net!.correct(k, dt);
+      } else if (p.respawnT > 0) {
         // dropped in: hands off until the suspension has taken the landing
         p.respawnT -= dt;
       } else if (rolling) {
@@ -522,10 +555,12 @@ export class Race implements IRace {
       }
 
       p.effort = Math.max(throttle, brake);
+      const c = this.cmds[i];
+      c.steer = steer; c.throttle = throttle; c.brake = brake; c.drift = drift;
 
       // Rubber band, applied as a slipstream-scale acceleration rather than as
       // a boost — it must never light up the exhausts or read as a cheat.
-      if (live && !k.isPlayer && !k.finished && k.stunTime <= 0 && !k.airborne) {
+      if (live && !remote && !k.isPlayer && !k.finished && k.stunTime <= 0 && !k.airborne) {
         const a = this.ai.assistFor(k);
         if (a !== 0 && k.forwardSpeed > 4) {
           _v.copy(k.forward).multiplyScalar(a * dt);
@@ -583,7 +618,7 @@ export class Race implements IRace {
       const k = this.karts[i];
       const p = this.prog[i];
       p.lapStart = 0;
-      const hold = k.isPlayer ? p.hold : this.aiRocketHold(k);
+      const hold = k.isPlayer ? p.hold : this.net?.isRemote(i) ? 0 : this.aiRocketHold(k);
       if (hold > 0.02 && hold < ROCKET_WINDOW) {
         // perfect launch
         k.applyBoost(1.35, 1.26);
@@ -752,6 +787,7 @@ export class Race implements IRace {
       const k = this.karts[i];
       const p = this.prog[i];
       if (p.respawnT > 0) continue;
+      if (this.net && this.net.isRemote(i)) continue;   // its owner respawns it
 
       const bad = k.surface === Surface.Water || k.surface === Surface.OffTrack;
       p.badT = bad ? p.badT + dt : 0;

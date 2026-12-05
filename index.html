@@ -8,7 +8,7 @@
          the `touch-action: none` below is what actually stops pinch-zoom, along
          with the gesture handlers in src/core/Input.ts. -->
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <title>Kart Royale</title>
+    <title>Kartmates</title>
 
     <!-- Add to Home Screen, which on a phone is worth more than it sounds.
          Safari's toolbar and tab strip occupy roughly the top 220px of a
@@ -27,14 +27,14 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Kart Royale" />
+    <meta name="apple-mobile-web-app-title" content="Kartmates" />
     <meta name="theme-color" content="#05070d" />
     <meta name="description" content="A kart racer with no art assets — every texture, mesh and sound generated in code." />
     <!-- No `apple-touch-icon`, deliberately. An icon would be the first and only
          art asset in the repository, and iOS falls back to a snapshot of the
          page, which is a procedurally generated image of the game — exactly the
          right icon for this project and one that costs nothing. -->
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body {
@@ -67,7 +67,7 @@
          as a hang. -->
     <div id="boot">
       <div class="boot-in">
-        <div class="boot-mark">KART<span>ROYALE</span></div>
+        <img class="boot-mark" src="logo.svg" alt="Kartmates" />
         <div class="boot-bar"><i></i></div>
         <div class="boot-step">starting up</div>
       </div>
@@ -81,14 +81,7 @@
       }
       #boot.done { opacity: 0; pointer-events: none; }
       .boot-in { display: flex; flex-direction: column; align-items: center; gap: 3.4vmin; }
-      .boot-mark {
-        font-size: 8.2vmin; font-weight: 900; letter-spacing: .1em; line-height: .96;
-        display: flex; flex-direction: column; align-items: center;
-        background: linear-gradient(180deg, #fff 12%, #ffd27a 58%, #f0a23c 100%);
-        -webkit-background-clip: text; background-clip: text; color: transparent;
-        filter: drop-shadow(0 3px 10px rgba(0,0,0,.55));
-      }
-      .boot-mark span { font-size: .52em; letter-spacing: .38em; margin-left: .38em; }
+      .boot-mark { width: min(78vmin, 80vw); height: auto; filter: drop-shadow(0 3px 10px rgba(0,0,0,.55)); }
       .boot-bar {
         width: 42vmin; max-width: 380px; height: 5px; border-radius: 999px;
         background: rgba(255,255,255,.13); overflow: hidden;

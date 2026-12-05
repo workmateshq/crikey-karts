@@ -1,0 +1,277 @@
+/**
+ * Peer-to-peer networking for Kartmates. No game server: ported from Roast
+ * Royale's js/net/net.js.
+ *
+ * - The host's browser runs the `GameRoom` and registers the PeerJS id
+ *   `kartmates-v1-<CODE>`, so the 4-letter room code is all mates need.
+ * - Guests open a WebRTC data channel to the host. They send their own kart and
+ *   the host streams everyone else's back.
+ *
+ * Simpler than Roast Royale's on purpose: no link rooms and no host handover.
+ * If the host leaves, the room closes and everyone is told.
+ */
+import Peer, { type DataConnection } from 'peerjs';
+import { GameRoom, generateRoomCode, type LobbyPayload, type Msg } from './Room';
+
+const PEER_PREFIX = 'kartmates-v1-';
+const CONNECT_TIMEOUT_MS = 12000;
+/** once the matchmaking server has answered, how long to wait for the room's host */
+const HOST_TIMEOUT_MS = 8000;
+const SERVER_UNREACHABLE =
+  "Couldn't reach the matchmaking server. A work network, VPN or ad blocker may be blocking it.";
+const HOST_UNREACHABLE =
+  "Found the room but couldn't connect to the host. A firewall or VPN may be blocking peer-to-peer connections.";
+
+/**
+ * Relay (TURN) server for players whose networks block direct connections: a
+ * URL returning a JSON array of RTCIceServer objects (mates-relay can serve
+ * one). Empty for now, so direct connections only, same as Roast Royale.
+ */
+const TURN_CREDENTIALS_URL = '';
+
+export type JoinResult = ({ ok: true; playerId: string } & LobbyPayload) | { ok: false; error: string; notFound?: boolean };
+type Handler = (data: any) => void;
+
+let iceServersPromise: Promise<RTCIceServer[]> | null = null;
+function getIceServers(): Promise<RTCIceServer[]> {
+  if (iceServersPromise) return iceServersPromise;
+  iceServersPromise = (async () => {
+    const stun: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
+    if (!TURN_CREDENTIALS_URL) return stun;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch(TURN_CREDENTIALS_URL, { signal: controller.signal });
+      clearTimeout(timer);
+      const relays = await res.json();
+      return Array.isArray(relays) ? [...stun, ...relays] : stun;
+    } catch (err) {
+      console.warn('Relay (TURN) credentials unavailable; using direct connections only.', err);
+      return stun;
+    }
+  })();
+  return iceServersPromise;
+}
+
+export class Net {
+  mode: 'host' | 'client' | null = null;
+  localId = '';
+  private handlers: Record<string, Handler[]> = {};
+  private peer: Peer | null = null;
+  private room: GameRoom | null = null;
+  private hostConn: DataConnection | null = null;
+  private conns = new Map<string, DataConnection>();
+  /** each create/join bumps this so a stale attempt's late answer is dropped */
+  private attempt = 0;
+
+  constructor() {
+    addEventListener('pagehide', () => this.teardown());
+  }
+
+  get isHost() { return this.mode === 'host'; }
+
+  on(ev: string, fn: Handler) {
+    (this.handlers[ev] ??= []).push(fn);
+  }
+
+  private dispatch(ev: string, data: unknown) {
+    (this.handlers[ev] || []).forEach((fn) => fn(data));
+  }
+
+  leave() {
+    this.attempt++;
+    this.teardown();
+  }
+
+  private teardown() {
+    const { peer, hostConn } = this;
+    const conns = [...this.conns.values()];
+    this.mode = null;
+    this.peer = null;
+    this.room = null;
+    this.hostConn = null;
+    this.localId = '';
+    this.conns.clear();
+    conns.forEach((c) => c.close());
+    hostConn?.close();
+    peer?.destroy();
+  }
+
+  /** Send a game message. The host hands it straight to its own room. */
+  send(msg: Msg) {
+    if (this.mode === 'host' && this.room) this.room.input(this.localId, msg);
+    else if (this.mode === 'client' && this.hostConn?.open) this.hostConn.send({ ev: 'input', args: [msg] });
+  }
+
+  // ---------------------------------------------------------------- host
+
+  private deliverLocal(ev: string, data: unknown) {
+    this.dispatch(ev, typeof structuredClone === 'function' ? structuredClone(data) : JSON.parse(JSON.stringify(data)));
+  }
+
+  private hostSend(id: string, ev: string, data: unknown) {
+    if (id === this.localId) return this.deliverLocal(ev, data);
+    const conn = this.conns.get(id);
+    if (conn?.open) conn.send({ ev, data });
+  }
+
+  private hostBroadcast(ev: string, data: unknown) {
+    this.deliverLocal(ev, data);
+    this.conns.forEach((conn) => { if (conn.open) conn.send({ ev, data }); });
+  }
+
+  private acceptConnection(conn: DataConnection) {
+    conn.on('data', (raw) => {
+      const msg = raw as any;
+      if (!this.room || !msg || typeof msg !== 'object') return;
+      const id = conn.peer;
+      if (msg.ev === 'joinRoom') {
+        const res = this.room.join(id, msg.name);
+        conn.send({ ack: msg.ack, res: res.ok ? { ok: true, ...res.payload } : res });
+        if (res.ok) {
+          this.conns.set(id, conn);
+          this.room.broadcastLobby();
+        } else {
+          setTimeout(() => conn.close(), 500);
+        }
+        return;
+      }
+      if (!this.conns.has(id)) return;
+      if (msg.ev === 'input' && Array.isArray(msg.args)) this.room.input(id, msg.args[0]);
+      else if (msg.ev === 'leaveRoom') conn.close();
+    });
+    conn.on('close', () => {
+      if (this.conns.get(conn.peer) !== conn) return;
+      this.conns.delete(conn.peer);
+      this.room?.leave(conn.peer);
+    });
+    conn.on('error', (err) => console.warn('Player connection error', err));
+  }
+
+  async create(name: string): Promise<JoinResult> {
+    const mine = ++this.attempt;
+    const ice = await getIceServers();
+    for (let tries = 0; tries < 5; tries++) {
+      if (mine !== this.attempt) return { ok: false, error: 'Cancelled.' };
+      const res = await this.tryCreate(name, ice, mine);
+      if (res !== 'taken') return res;
+    }
+    return { ok: false, error: "Couldn't find a free room code. Try again." };
+  }
+
+  private tryCreate(name: string, ice: RTCIceServer[], mine: number): Promise<JoinResult | 'taken'> {
+    this.teardown();
+    const code = generateRoomCode();
+    this.dispatch('status', 'Opening a room...');
+    return new Promise((resolve) => {
+      const p = new Peer(PEER_PREFIX + code, { debug: 0, config: { iceServers: ice } });
+      this.peer = p;
+      let done = false;
+      const finish = (r: JoinResult | 'taken') => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (mine !== this.attempt) return resolve({ ok: false, error: 'Cancelled.' });
+        if (r === 'taken' || !r.ok) this.teardown();
+        resolve(r);
+      };
+      const timer = setTimeout(() => finish({ ok: false, error: SERVER_UNREACHABLE }), CONNECT_TIMEOUT_MS);
+      p.on('open', (id) => {
+        if (this.peer !== p) return;
+        this.mode = 'host';
+        this.localId = id;
+        this.room = new GameRoom(code, {
+          broadcast: (ev, data) => this.hostBroadcast(ev, data),
+          send: (to, ev, data) => this.hostSend(to, ev, data),
+        });
+        const res = this.room.join(id, name);
+        if (!res.ok) return finish({ ok: false, error: (res as { error: string }).error });
+        finish({ ok: true, ...res.payload });
+        this.room.broadcastLobby();
+      });
+      p.on('connection', (c) => this.acceptConnection(c));
+      // Losing the signalling server doesn't drop anyone already connected;
+      // reconnect so new mates can still join.
+      p.on('disconnected', () => { if (this.peer === p && !p.destroyed) p.reconnect(); });
+      p.on('error', (err: any) => {
+        if (this.peer !== p) return;
+        if (this.mode === 'host') return console.warn('PeerJS error', err);
+        if (err.type === 'unavailable-id') return finish('taken');
+        const unreachable = ['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type);
+        finish({ ok: false, error: unreachable ? SERVER_UNREACHABLE : `Couldn't create a room (${err.type || err.message}).` });
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- guest
+
+  async join(code: string, name: string): Promise<JoinResult> {
+    const mine = ++this.attempt;
+    const ice = await getIceServers();
+    if (mine !== this.attempt) return { ok: false, error: 'Cancelled.' };
+    this.teardown();
+    this.dispatch('status', 'Connecting...');
+    return new Promise((resolve) => {
+      const p = new Peer({ debug: 0, config: { iceServers: ice } });
+      this.peer = p;
+      let stage: 'server' | 'host' = 'server';
+      let done = false;
+      const finish = (r: JoinResult) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (mine !== this.attempt) return resolve({ ok: false, error: 'Cancelled.' });
+        if (!r.ok) this.teardown();
+        resolve(r);
+      };
+      let timer = setTimeout(() => finish({ ok: false, error: SERVER_UNREACHABLE }), CONNECT_TIMEOUT_MS);
+
+      p.on('open', () => {
+        if (this.peer !== p) return;
+        stage = 'host';
+        clearTimeout(timer);
+        timer = setTimeout(() => finish({ ok: false, error: HOST_UNREACHABLE }), HOST_TIMEOUT_MS);
+        this.dispatch('status', 'Looking for the room...');
+        const conn = p.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
+        this.hostConn = conn;
+        conn.on('open', () => {
+          this.dispatch('status', 'Joining...');
+          conn.send({ ev: 'joinRoom', ack: 1, name });
+        });
+        conn.on('data', (raw) => {
+          const msg = raw as any;
+          if (!msg || typeof msg !== 'object') return;
+          if (msg.ack) {
+            if (msg.res?.ok) {
+              this.mode = 'client';
+              this.localId = p.id;
+            }
+            return finish(msg.res || { ok: false, error: 'Unexpected reply from the host.' });
+          }
+          if (!msg.ev || this.mode !== 'client') return;
+          this.dispatch(msg.ev, msg.data);
+        });
+        conn.on('close', () => {
+          if (this.hostConn !== conn) return;
+          if (this.mode === 'client') {
+            this.teardown();
+            this.dispatch('disconnect', 'The host left, so the room has closed.');
+            return;
+          }
+          finish({ ok: false, error: HOST_UNREACHABLE });
+        });
+      });
+      p.on('error', (err: any) => {
+        if (this.peer !== p) return;
+        if (err.type === 'peer-unavailable') return finish({ ok: false, notFound: true, error: `Room ${code} not found.` });
+        if (this.mode === 'client') {
+          this.teardown();
+          this.dispatch('disconnect', 'Lost the connection to the room.');
+          return;
+        }
+        const unreachable = stage === 'server' || ['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type);
+        finish({ ok: false, error: unreachable ? SERVER_UNREACHABLE : `Couldn't connect (${err.type || err.message}).` });
+      });
+    });
+  }
+}

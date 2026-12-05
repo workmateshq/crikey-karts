@@ -13,8 +13,10 @@
 import { RaceState, type Ctx, type IKart, type KartStats } from '../types';
 import { el, formatClock, ordinalSuffix, cssColor, clamp } from './uiUtil';
 import { ControlsMenu } from './ControlsMenu';
+import { mp, avatarUrl } from '../net/Multiplayer';
+import type { Race } from '../game/Race';
 
-export type ScreenName = 'none' | 'title' | 'select' | 'pause' | 'results';
+export type ScreenName = 'none' | 'title' | 'select' | 'lobby' | 'pause' | 'results';
 
 /** Stat display ranges — the roster multipliers live inside these. */
 const STAT_RANGE: [number, number] = [0.74, 1.24];
@@ -25,104 +27,20 @@ const STATS: { key: keyof KartStats; label: string }[] = [
   { key: 'weightMul', label: 'Weight' },
 ];
 
-const LOGO_SVG = `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" class="kr-logo">
-  <defs>
-    <linearGradient id="krGold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%"   stop-color="#fffdf2"/>
-      <stop offset="32%"  stop-color="#ffe6a6"/>
-      <stop offset="58%"  stop-color="#ffc23f"/>
-      <stop offset="82%"  stop-color="#f28c14"/>
-      <stop offset="100%" stop-color="#d1590c"/>
-    </linearGradient>
-    <linearGradient id="krCream" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%"   stop-color="#ffffff"/>
-      <stop offset="42%"  stop-color="#fdf1da"/>
-      <stop offset="76%"  stop-color="#e8c79a"/>
-      <stop offset="100%" stop-color="#bd9266"/>
-    </linearGradient>
-    <linearGradient id="krSwoosh" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%"   stop-color="#ff7a3d" stop-opacity="0"/>
-      <stop offset="30%"  stop-color="#ff9a3d" stop-opacity="0.95"/>
-      <stop offset="70%"  stop-color="#ffd05a" stop-opacity="0.95"/>
-      <stop offset="100%" stop-color="#fff0c0" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="krBurst" cx="50%" cy="50%" r="50%">
-      <stop offset="0%"   stop-color="#ffd58a" stop-opacity="0.55"/>
-      <stop offset="55%"  stop-color="#ff9a3d" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#ff7a3d" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="krCheck" width="24" height="24" patternUnits="userSpaceOnUse">
-      <rect width="24" height="24" fill="#f6efe0"/>
-      <rect width="12" height="12" fill="#181425"/>
-      <rect x="12" y="12" width="12" height="12" fill="#181425"/>
-    </pattern>
-    <!-- radial falloff so the sunburst dies away instead of hitting the
-         viewBox edge and drawing a rectangle -->
-    <radialGradient id="krFadeG" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="30%" stop-color="#ffffff"/>
-      <stop offset="100%" stop-color="#000000"/>
-    </radialGradient>
-    <mask id="krFade" maskUnits="userSpaceOnUse" x="0" y="0" width="900" height="400">
-      <rect width="900" height="400" fill="url(#krFadeG)"/>
-    </mask>
-    <linearGradient id="krRibbonG" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%"   stop-color="#000000"/>
-      <stop offset="14%"  stop-color="#ffffff"/>
-      <stop offset="86%"  stop-color="#ffffff"/>
-      <stop offset="100%" stop-color="#000000"/>
-    </linearGradient>
-    <mask id="krRibbon" maskUnits="userSpaceOnUse" x="60" y="240" width="790" height="130">
-      <rect x="60" y="240" width="790" height="130" fill="url(#krRibbonG)"/>
-    </mask>
-    <filter id="krDrop" x="-30%" y="-30%" width="160%" height="180%">
-      <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#060a16" flood-opacity="0.62"/>
-    </filter>
-    <path id="krArc" d="M 196 224 Q 450 128 704 224" fill="none"/>
-  </defs>
+/**
+ * The Kartmates wordmark (public/logo.svg). BASE_URL so it resolves under a
+ * sub-path too (GitHub Pages serves this at /kartmates/).
+ */
+export const LOGO_URL = `${import.meta.env.BASE_URL}logo.svg`;
 
-  <g mask="url(#krFade)">
-    <g class="kr-logo-rays" opacity="0.8">
-      RAYS
-    </g>
-  </g>
-  <ellipse cx="450" cy="200" rx="420" ry="200" fill="url(#krBurst)"/>
-
-  <g filter="url(#krDrop)" transform="rotate(-2.4 450 210)">
-    <!-- chequered banner, faded at both ends so it reads as a ribbon -->
-    <g mask="url(#krRibbon)" opacity="0.7">
-      <path d="M 104 292 L 800 266 L 795 320 L 99 346 Z" fill="url(#krCheck)"/>
-      <path d="M 104 292 L 800 266 L 795 320 L 99 346 Z" fill="none" stroke="#181425" stroke-width="4.5"/>
-    </g>
-
-    <text class="kr-logo-wm" font-size="104" letter-spacing="10"
-          fill="url(#krCream)" stroke="#181425" stroke-width="17"
-          paint-order="stroke" stroke-linejoin="round">
-      <textPath href="#krArc" startOffset="50%" text-anchor="middle">KART</textPath>
-    </text>
-
-    <text class="kr-logo-wm" x="450" y="322" font-size="152" letter-spacing="6"
-          text-anchor="middle" fill="url(#krGold)" stroke="#181425" stroke-width="19"
-          paint-order="stroke" stroke-linejoin="round"
-          transform="skewX(-7) translate(39 0)">ROYALE</text>
-
-    <path d="M 118 358 Q 450 386 786 344" fill="none" stroke="url(#krSwoosh)"
-          stroke-width="11" stroke-linecap="round"/>
-  </g>
-</svg>`;
-
-function buildRays() {
-  let s = '';
-  for (let i = 0; i < 24; i += 2) {
-    const a0 = (i / 24) * Math.PI * 2;
-    const a1 = ((i + 0.85) / 24) * Math.PI * 2;
-    const R = 560;
-    const x0 = 450 + Math.cos(a0) * R, y0 = 200 + Math.sin(a0) * R * 0.62;
-    const x1 = 450 + Math.cos(a1) * R, y1 = 200 + Math.sin(a1) * R * 0.62;
-    s += `<path d="M450 200 L${x0.toFixed(1)} ${y0.toFixed(1)} L${x1.toFixed(1)} ${y1.toFixed(1)} Z" fill="#ffbe62" opacity="0.11"/>`;
-  }
-  return s;
+function logoImg(parent: HTMLElement, cls: string) {
+  const img = document.createElement('img');
+  img.className = cls;
+  img.src = LOGO_URL;
+  img.alt = 'Kartmates';
+  img.draggable = false;
+  parent.appendChild(img);
+  return img;
 }
 
 export class Menus {
@@ -175,6 +93,23 @@ export class Menus {
   private lapsEl!: HTMLDivElement;
   private resultTitle!: HTMLDivElement;
 
+  // --- online (src/net/Multiplayer.ts) ---
+  private nameInput!: HTMLInputElement;
+  private codeInput!: HTMLInputElement;
+  private titleStatus!: HTMLDivElement;
+  private titleButtons: HTMLDivElement[] = [];
+  private lobbyCode!: HTMLDivElement;
+  private lobbySlots!: HTMLDivElement;
+  private lobbyNote!: HTMLDivElement;
+  private lobbyStart!: HTMLDivElement;
+  private lobbyCopy!: HTMLDivElement;
+  private lobbyKey = '';
+  private pauseBadge!: HTMLDivElement;
+  private pauseRestart!: HTMLDivElement;
+  private pauseQuit!: HTMLDivElement;
+  private resultsNote!: HTMLDivElement;
+  private resultsAll: HTMLDivElement[] = [];
+
   constructor(parent: HTMLElement) {
     this.root = el('div', 'kr-screens', parent);
     // Sibling of `.kr-screens`, not a child: the tap-anywhere-confirm listener
@@ -184,6 +119,7 @@ export class Menus {
     this.screens = {
       title: this.buildTitle(),
       select: this.buildSelect(),
+      lobby: this.buildLobby(),
       pause: this.buildPause(),
       results: this.buildResults(),
     };
@@ -199,12 +135,15 @@ export class Menus {
     this.root.addEventListener('pointerdown', (e) => {
       if (!this.blocking) return;
       const t = e.target as HTMLElement;
-      if (t.closest('.kr-btn, .kr-card')) return;
+      if (t.closest('.kr-btn, .kr-card, .km-panel, input')) return;
+      // The title and lobby screens are forms now; a stray tap must not start
+      // a solo race or the room's race.
+      if (this.screen === 'title' || this.screen === 'lobby') return;
       this.tapConfirm = true;
     });
 
     const forced = new URLSearchParams(location.search).get('ui');
-    if (forced === 'title' || forced === 'select' || forced === 'pause' || forced === 'results') {
+    if (forced === 'title' || forced === 'select' || forced === 'lobby' || forced === 'pause' || forced === 'results') {
       this.forced = forced;
     }
   }
@@ -217,6 +156,27 @@ export class Menus {
     });
     this.fillRoster(ctx);
     this.controls.attach(ctx);
+
+    mp.onChange = () => this.syncOnline();
+    mp.onRaceStart = () => this.clearForRace();
+    mp.onBackToLobby = () => {
+      this.forced = null;
+      this.localPause = false;
+      this.localTitle = false;
+      this.selecting = false;
+    };
+    this.syncOnline();
+  }
+
+  /** Every menu flag back to "a race is starting" — shared by solo and online starts. */
+  private clearForRace() {
+    this.forced = null;
+    this.localTitle = false;
+    this.selecting = false;
+    this.localPause = false;
+    this.resultsBuilt = false;
+    this.resultsFinished = -1;
+    this.finishTimes.clear();
   }
 
   // ------------------------------------------------------------------ frame
@@ -273,6 +233,7 @@ export class Menus {
 
     let want: ScreenName;
     if (this.forced) want = this.forced;
+    else if (mp.inRoom && race.state === RaceState.Menu) want = 'lobby';
     else if (race.state === RaceState.Menu || this.localTitle) want = this.selecting ? 'select' : 'title';
     else if (race.state === RaceState.Paused || this.localPause) want = 'pause';
     else if (race.state === RaceState.Finished || race.state === RaceState.Results) want = 'results';
@@ -303,7 +264,7 @@ export class Menus {
       this.btnIndex = 0;
       this.syncButtons();
     }
-    this.blocking = want === 'title' || want === 'select' || want === 'results';
+    this.blocking = want === 'title' || want === 'select' || want === 'lobby' || want === 'results';
 
     // Inline, not stylesheet: the HUD layer sets `pointer-events: none` with
     // enough specificity that an appended `.kr-screen.on` rule loses, and a
@@ -346,7 +307,7 @@ export class Menus {
       this.selected = (this.selected + dir + this.cards.length) % this.cards.length;
       this.syncCards();
     } else if (this.screen === 'pause' || this.screen === 'results') {
-      const list = this.screen === 'pause' ? this.buttons.pause : this.buttons.results;
+      const list = this.visible(this.screen === 'pause' ? this.buttons.pause : this.buttons.results);
       this.btnIndex = (this.btnIndex + dir + list.length) % list.length;
       this.syncButtons();
     } else {
@@ -362,18 +323,22 @@ export class Menus {
   private onConfirm(ctx: Ctx, inRace: boolean) {
     switch (this.screen) {
       case 'title':
+        if (mp.busy) return;
         this.selecting = true;
         this.ui('confirm');
+        return;
+      case 'lobby':
+        if (mp.isHost) { mp.hostStart(); this.ui('confirm'); }
         return;
       case 'select':
         this.startRace(ctx);
         this.ui('confirm');
         return;
       case 'pause':
-        this.buttons.pause[this.btnIndex]?.click();
+        this.visible(this.buttons.pause)[this.btnIndex]?.click();
         return;
       case 'results':
-        this.buttons.results[this.btnIndex]?.click();
+        this.visible(this.buttons.results)[this.btnIndex]?.click();
         return;
       default:
         if (inRace) { this.localPause = true; this.ui('pause'); }
@@ -386,13 +351,12 @@ export class Menus {
   }
 
   private startRace(ctx: Ctx) {
-    this.forced = null;
-    this.localTitle = false;
-    this.selecting = false;
-    this.localPause = false;
-    this.resultsBuilt = false;
-    this.resultsFinished = -1;
-    this.finishTimes.clear();
+    // Online, only the host starts a race, and it starts everyone's.
+    if (mp.inRoom) {
+      if (mp.isHost) mp.hostStart();
+      return;
+    }
+    this.clearForRace();
     // Hand the choice over BEFORE resetting. This line is the whole point of
     // the select screen: without it `this.selected` only ever moved a CSS
     // highlight, and every race was driven in kart 0 whatever was clicked.
@@ -415,7 +379,7 @@ export class Menus {
     wrap.style.display = 'flex';
     wrap.style.flexDirection = 'column';
     wrap.style.alignItems = 'center';
-    wrap.innerHTML = LOGO_SVG.replace('RAYS', buildRays());
+    logoImg(wrap, 'kr-logo km-logo');
     el('div', 'kr-sub', wrap, 'Sunset Bay Circuit');
     // Built empty; `syncTouchCopy` fills it from `ctx.input.touch` every time
     // that flips. This used to run its OWN `matchMedia('(pointer: coarse)')`
@@ -426,6 +390,9 @@ export class Menus {
     // never brought along, so an iPad in desktop mode got on-screen controls and
     // the words "Press Enter to Start" above them.
     this.titlePrompt = el('div', 'kr-prompt', wrap);
+    // The panel replaces "Press Enter to Start": Enter still starts a solo race.
+    this.titlePrompt.style.display = 'none';
+    this.buildTitlePanel(wrap);
     this.titleGlyphs = el('div', 'kr-glyphs', wrap);
     this.titleHint = el('div', 'kr-hint', wrap);
     const cbtn = el('div', 'kr-btn kr-btn-controls', wrap, 'Controls');
@@ -533,7 +500,7 @@ export class Menus {
     box.style.flexDirection = 'column';
     box.style.alignItems = 'center';
     box.style.width = '100%';
-    el('div', 'kr-pause-badge', box, 'Race suspended');
+    this.pauseBadge = el('div', 'kr-pause-badge', box, 'Race suspended');
     el('div', 'kr-title kr-gold', box, 'Paused');
 
     const grid = el('div', 'kr-pause-grid', box);
@@ -568,10 +535,13 @@ export class Menus {
     quit.onclick = () => {
       this.localPause = false;
       this.forced = null;
+      if (mp.inRoom) { mp.leave(); return; }
       this.localTitle = true;
       this.selecting = false;
       this.ctx.race.reset();
     };
+    this.pauseRestart = restart;
+    this.pauseQuit = quit;
     this.buttons.pause = [resume, ctrl, restart, quit];
     return s;
   }
@@ -587,12 +557,18 @@ export class Menus {
     right.style.flexDirection = 'column';
     this.lapsEl = el('div', 'kr-laps', right);
 
+    this.resultsNote = el('div', 'km-note kr-stage', inner);
     const list = el('div', 'kr-menu-list kr-stage', inner);
     const again = el('div', 'kr-btn', list, 'Race again');
     again.onclick = () => this.startRace(this.ctx);
     const title = el('div', 'kr-btn', list, 'Back to title');
     title.onclick = () => { this.localTitle = true; this.selecting = false; this.forced = null; this.ctx.race.reset(); };
-    this.buttons.results = [again, title];
+    const lobby = el('div', 'kr-btn', list, 'Back to lobby');
+    lobby.onclick = () => mp.hostLobby();
+    const leave = el('div', 'kr-btn', list, 'Leave room');
+    leave.onclick = () => mp.leave();
+    this.resultsAll = [again, title, lobby, leave];
+    this.buttons.results = this.resultsAll;
     return s;
   }
 
@@ -600,8 +576,176 @@ export class Menus {
     const list = this.screen === 'pause' ? this.buttons.pause
       : this.screen === 'results' ? this.buttons.results : null;
     for (const group of [this.buttons.pause, this.buttons.results]) {
-      for (let i = 0; i < group.length; i++) {
-        group[i].classList.toggle('sel', group === list && i === this.btnIndex);
+      const vis = this.visible(group);
+      for (const b of group) b.classList.toggle('sel', group === list && vis[this.btnIndex] === b);
+    }
+  }
+
+  /** the buttons in a list that are actually showing (online hides some) */
+  private visible(list: HTMLDivElement[]) {
+    return list.filter((b) => b.style.display !== 'none');
+  }
+
+  // ------------------------------------------------------------------ online
+
+  private buildTitlePanel(wrap: HTMLDivElement) {
+    const panel = el('div', 'km-panel', wrap);
+    // Typing a name must not steer, fire or pause: the game's keyboard
+    // listener is on the window, so stop keys at the field.
+    const field = (cls: string, placeholder: string, max: number) => {
+      const i = document.createElement('input');
+      i.className = 'km-input ' + cls;
+      i.placeholder = placeholder;
+      i.maxLength = max;
+      i.autocomplete = 'off';
+      i.spellcheck = false;
+      for (const ev of ['keydown', 'keyup', 'keypress'] as const) i.addEventListener(ev, (e) => e.stopPropagation());
+      return i;
+    };
+    const nameRow = el('div', 'km-row', panel);
+    this.nameInput = field('km-name', 'Your name', 14);
+    this.nameInput.value = mp.name;
+    this.nameInput.addEventListener('input', () => { this.nameInput.classList.remove('km-bad'); });
+    nameRow.appendChild(this.nameInput);
+
+    const row = el('div', 'km-row', panel);
+    const solo = el('div', 'kr-btn km-btn', row, 'Race solo');
+    solo.onclick = (e) => {
+      e.stopPropagation();
+      if (mp.busy) return;
+      if (this.nameInput.value.trim()) mp.name = this.nameInput.value;
+      this.selecting = true;
+    };
+    const create = el('div', 'kr-btn km-btn', row, 'Create room');
+    create.onclick = (e) => {
+      e.stopPropagation();
+      const name = this.needName();
+      if (name) void mp.create(name);
+    };
+
+    const joinRow = el('div', 'km-row', panel);
+    this.codeInput = field('km-code', 'Code', 4);
+    this.codeInput.addEventListener('input', () => {
+      this.codeInput.value = this.codeInput.value.toUpperCase().replace(/[^A-Z]/g, '');
+    });
+    const doJoin = () => {
+      const code = this.codeInput.value;
+      if (!/^[A-Z]{4}$/.test(code)) {
+        this.codeInput.classList.add('km-bad');
+        this.codeInput.focus();
+        return;
+      }
+      const name = this.needName();
+      if (name) void mp.join(code, name);
+    };
+    this.codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoin(); });
+    joinRow.appendChild(this.codeInput);
+    const join = el('div', 'kr-btn km-btn', joinRow, 'Join room');
+    join.onclick = (e) => { e.stopPropagation(); doJoin(); };
+    this.titleStatus = el('div', 'km-status', panel);
+    this.titleButtons = [solo, create, join];
+
+    // A shared link (?room=ABCD) fills the code in; the player only adds a name.
+    const fromLink = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+    if (/^[A-Z]{4}$/.test(fromLink)) this.codeInput.value = fromLink;
+  }
+
+  private needName(): string {
+    const name = this.nameInput.value.trim();
+    if (!name) {
+      this.nameInput.classList.add('km-bad');
+      this.nameInput.focus();
+      return '';
+    }
+    return name;
+  }
+
+  private buildLobby() {
+    const s = this.makeScreen('kr-s-lobby');
+    const inner = s.firstElementChild as HTMLDivElement;
+    const head = el('div', 'kr-stage km-lobby-head', inner);
+    logoImg(head, 'km-logo km-logo-sm');
+    el('div', 'km-label', head, 'Room code');
+    this.lobbyCode = el('div', 'kr-title kr-gold km-code-big', head, '----');
+    this.lobbyCopy = el('div', 'kr-btn km-btn km-copy', head, 'Copy invite link');
+    this.lobbyCopy.onclick = (e) => {
+      e.stopPropagation();
+      const code = mp.lobby?.roomCode;
+      if (!code) return;
+      const url = `${location.origin}${location.pathname}?room=${code}`;
+      void navigator.clipboard?.writeText(url).then(() => {
+        this.lobbyCopy.textContent = 'Link copied';
+        setTimeout(() => { this.lobbyCopy.textContent = 'Copy invite link'; }, 1600);
+      });
+    };
+    this.lobbySlots = el('div', 'km-slots kr-stage', inner);
+    this.lobbyNote = el('div', 'km-note kr-stage', inner);
+    const list = el('div', 'km-row kr-stage', inner);
+    this.lobbyStart = el('div', 'kr-btn sel km-btn', list, 'Start race');
+    this.lobbyStart.onclick = (e) => { e.stopPropagation(); mp.hostStart(); };
+    const leave = el('div', 'kr-btn km-btn', list, 'Leave room');
+    leave.onclick = (e) => { e.stopPropagation(); mp.leave(); };
+    return s;
+  }
+
+  /** Re-render everything online state touches. Cheap; runs on every change. */
+  private syncOnline() {
+    if (!this.titleStatus) return;
+    this.titleStatus.textContent = mp.error || mp.status;
+    this.titleStatus.classList.toggle('km-err', !!mp.error);
+    for (const b of this.titleButtons) b.classList.toggle('km-off', mp.busy);
+
+    const l = mp.lobby;
+    const online = !!l;
+    const host = online && mp.isHost;
+    // results: solo [again, title]; host [again, lobby]; guest [leave]
+    const [again, title, lobby, leave] = this.resultsAll;
+    again.style.display = !online || host ? '' : 'none';
+    title.style.display = online ? 'none' : '';
+    lobby.style.display = host ? '' : 'none';
+    leave.style.display = online && !host ? '' : 'none';
+    const hostName = l?.players.find((p) => p.id === l.hostId)?.name ?? 'the host';
+    this.resultsNote.textContent = online && !host ? `Waiting for ${hostName} to start the next race` : '';
+    // pause: online the race keeps running, only the host restarts, and quitting leaves the room
+    this.pauseBadge.textContent = online ? 'Race still running' : 'Race suspended';
+    this.pauseRestart.style.display = online && !host ? 'none' : '';
+    this.pauseQuit.textContent = online ? 'Leave room' : 'Quit to title';
+    this.syncButtons();
+
+    if (!l) return;
+    this.lobbyCode.textContent = l.roomCode;
+    this.lobbyStart.style.display = host ? '' : 'none';
+    const humans = l.players.length;
+    const bots = Math.max(0, this.ctx.race.karts.length - humans);
+    this.lobbyNote.textContent = host
+      ? (humans === 1 ? `Share the code to race your mates, or start now against ${bots} CPU racers.`
+        : `${humans} racers${bots ? ` and ${bots} CPU` : ''}. Start when everyone's in.`)
+      : `Waiting for ${hostName} to start the race`;
+
+    const key = JSON.stringify([l.players, l.hostId, mp.myId]);
+    if (key === this.lobbyKey) return;
+    this.lobbyKey = key;
+    this.lobbySlots.textContent = '';
+    const karts = (this.ctx.race as Race).karts;
+    for (let i = 0; i < mp.maxPlayers; i++) {
+      const p = l.players[i];
+      const k = karts[i];
+      const slot = el('div', 'km-slot' + (p ? ' filled' : '') + (p && p.id === mp.myId ? ' you' : ''), this.lobbySlots);
+      if (k) slot.style.setProperty('--c', cssColor(k.stats.color));
+      el('div', 'km-slot-n', slot, `P${i + 1}`);
+      if (p) {
+        const img = document.createElement('img');
+        img.className = 'km-avatar';
+        img.alt = '';
+        img.src = avatarUrl(p.name);
+        slot.appendChild(img);
+        el('div', 'km-slot-name', slot, p.name);
+        const tags = [p.id === mp.myId ? 'You' : '', p.id === l.hostId ? 'Host' : ''].filter(Boolean).join(' · ');
+        el('div', 'km-slot-tag', slot, tags);
+      } else {
+        el('div', 'km-avatar km-avatar-cpu', slot, 'CPU');
+        el('div', 'km-slot-name', slot, 'Open');
+        el('div', 'km-slot-tag', slot, 'CPU fills it');
       }
     }
   }
