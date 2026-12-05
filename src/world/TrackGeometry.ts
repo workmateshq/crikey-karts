@@ -2395,10 +2395,16 @@ function buildBoostPads(track: Track, lib: MatLib, root: THREE.Group) {
   // built once, forwards, and the baked chevrons point toward decreasing v
   // (backwards on Sunset Bay), so flip v for the forward course and leave it
   // for Sunrise Point. Checked per draw: the course can change between races.
+  // EVERY map must flip together: the shared pad material carries the
+  // glowing chevrons in a separate emissiveMap (plus normal/roughness), and
+  // flipping only `map` left the glow pointing the other way, so each pad
+  // showed arrows both ways.
   mesh.onBeforeRender = () => {
-    const tex = mat.map;
     const want = track.reversed ? 1 : -1;
-    if (tex && tex.repeat.y !== want) tex.repeat.y = want;
+    const m = mat as THREE.MeshStandardMaterial;
+    for (const tex of [m.map, m.emissiveMap, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap, m.bumpMap]) {
+      if (tex && tex.repeat.y !== want) tex.repeat.y = want;
+    }
   };
   mesh.name = 'boost-pads';
   mesh.renderOrder = 2;

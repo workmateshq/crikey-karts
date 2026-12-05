@@ -522,6 +522,80 @@ function shellArt(base: string, rim: string, spot: string, glow: number, S = 256
   return { geo: lathe(SHELL_PROFILE, 30), mat };
 }
 
+/**
+ * Kartmates' dropped hazard: a lemon peel (the HUD calls it a Lemon), not a
+ * banana. A hollow half rind of revolution sitting cup-up: dimpled yellow
+ * skin outside with a nub underneath, a pale pith rim, and a cream inside
+ * with the segment walls still showing. Base sits at the old banana's ground
+ * gap (y ≈ -0.14) so it rests on the road the same way.
+ */
+const PEEL_PROFILE: number[][] = [
+  // outer skin, from the nub up
+  [0.000, -0.150], [0.028, -0.146], [0.040, -0.134], [0.075, -0.128],
+  [0.135, -0.112], [0.195, -0.083], [0.245, -0.044], [0.280, 0.004],
+  [0.298, 0.050],
+  // pith rim
+  [0.300, 0.072], [0.288, 0.082], [0.268, 0.074],
+  // inside, back down to the centre
+  [0.258, 0.040], [0.230, -0.008], [0.180, -0.052], [0.110, -0.080],
+  [0.000, -0.090],
+];
+
+function lemonPeelArt(S = 128): MatSet {
+  const alb = pad(S);
+  const g = alb.g;
+  const N = PEEL_PROFILE.length - 1;
+  const vAt = (i: number) => (i / N) * S;
+  // outer skin: lemon yellow, a touch greener at the nub
+  const skin = g.createLinearGradient(0, 0, 0, vAt(8));
+  skin.addColorStop(0, '#9fae2c');
+  skin.addColorStop(0.18, '#f2cf2a');
+  skin.addColorStop(1, '#ffe14a');
+  g.fillStyle = skin;
+  g.fillRect(0, 0, S, vAt(8));
+  // pores
+  g.globalAlpha = 0.22;
+  for (let i = 0; i < 160; i++) {
+    g.fillStyle = Math.random() > 0.5 ? '#c99a12' : '#fff3a0';
+    g.beginPath();
+    g.arc(Math.random() * S, Math.random() * vAt(8), 0.6 + Math.random() * 1.1, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+  // pith rim
+  g.fillStyle = '#fff8e2';
+  g.fillRect(0, vAt(8), S, vAt(11) - vAt(8));
+  // inside: cream pith with eight segment walls radiating from the centre
+  const pith = g.createLinearGradient(0, vAt(11), 0, S);
+  pith.addColorStop(0, '#fdf2c4');
+  pith.addColorStop(1, '#f6df8a');
+  g.fillStyle = pith;
+  g.fillRect(0, vAt(11), S, S - vAt(11));
+  g.fillStyle = 'rgba(255,255,240,0.85)';
+  for (let i = 0; i < 8; i++) g.fillRect((i / 8) * S - 1, vAt(11), 2, S - vAt(11));
+
+  // height: skin dimples, segment walls raised
+  const height = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      height[y * S + x] = y < vAt(8)
+        ? (Math.sin(x * 1.7 + y * 0.9) * Math.sin(x * 0.6 - y * 1.3)) * 0.08
+        : y > vAt(11) && (x % (S / 8)) < 2 ? 0.25 : 0;
+    }
+  }
+  const mat = new THREE.MeshPhysicalMaterial({
+    map: padTexture(alb, true),
+    normalMap: normalFromHeight(height, S, 1.4),
+    normalScale: new THREE.Vector2(0.5, 0.5),
+    metalness: 0,
+    roughness: 0.55,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.3,
+    side: THREE.DoubleSide,
+  });
+  return { geo: lathe(PEEL_PROFILE, 28), mat };
+}
+
 function bananaArt(S = 128): MatSet {
   const alb = pad(S);
   const g = alb.g;
@@ -802,7 +876,8 @@ export class Projectiles {
     // Kartmates: hub caps, not shells (shellArt is kept for reference only)
     this.art.set(ItemKind.GreenShell, hubCapArt('#3fbf52', '#1f7a30', big));
     this.art.set(ItemKind.RedShell, hubCapArt('#e8433f', '#9a1f22', big));
-    this.art.set(ItemKind.Banana, bananaArt(small));
+    // Kartmates: a lemon peel on the track, matching the Lemon HUD icon
+    this.art.set(ItemKind.Banana, lemonPeelArt(small));
     this.art.set(ItemKind.Bomb, bombArt(small));
 
     for (const a of this.art.values()) {
