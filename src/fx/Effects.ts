@@ -136,6 +136,8 @@ const C_WATER = new THREE.Color(0xbfe6ff);
 const C_FOAM = new THREE.Color(0xeefaff);
 const C_GOLD = new THREE.Color(0xffd36b);
 const C_SUNMOTE = new THREE.Color(0xffe2b4);
+/** Crikey Karts: red bulldust kicked off the village cobbles */
+const C_COBBLE_DUST = new THREE.Color(0xb3734a);
 const C_SPARK_WHITE = new THREE.Color(0xfff4e0);
 const C_DEBRIS = new THREE.Color(0x3a3530);
 const CONFETTI = [
@@ -2589,6 +2591,12 @@ export class Effects implements System {
         fx.dustAcc += dt * (heavy ? 26 : 18) * lod * (speed / 20);
         const n = Math.floor(fx.dustAcc);
         if (n > 0) { fx.dustAcc -= n; this.surfaceDust(k, fx, n, props.dustColor, heavy); }
+      } else if (s === Surface.Road && ((ctx.track as unknown as { cobbleAt?: (t: number) => number }).cobbleAt?.(k.t) ?? 0) >= 0.5) {
+        // Crikey Karts: the village cobbles are thick with red bulldust, and
+        // every kart over them throws a trail of it
+        fx.dustAcc += dt * 20 * lod * (speed / 20);
+        const n = Math.floor(fx.dustAcc);
+        if (n > 0) { fx.dustAcc -= n; this.surfaceDust(k, fx, n, C_COBBLE_DUST, false); }
       } else {
         fx.dustAcc = 0;
       }

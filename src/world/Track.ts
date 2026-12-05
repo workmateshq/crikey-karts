@@ -863,6 +863,17 @@ export class Track implements ITrack {
     return this.cl.zone[i];
   }
 
+  /**
+   * Crikey Karts: 0..1 cobblestone at a progress `t` in the RACE frame (so it
+   * follows a reversed circuit). Not on ITrack — the dust FX duck-type it.
+   */
+  cobbleAt(t: number): number {
+    let f = t - Math.floor(t);
+    if (this.reversed) f = 1 - f;
+    const i = Math.floor(f * this.cl.count) % this.cl.count;
+    return this.cl.cobble[i];
+  }
+
   /** Called by TrackGeometry so update() can stand down if scenery has a sea. */
   registerSea(m: THREE.Mesh) { this.seaMesh = m; }
 
