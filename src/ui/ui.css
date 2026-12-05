@@ -2585,3 +2585,48 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
    rounded plate — the "weird shadows" in the corners of the HUD. */
 .kr-plate, .kr-lap, .kr-timer, .kr-pos, .kr-item-frame, .kr-speed-face, .kr-pill, .kr-toast,
 .kr-item.has-item .kr-item-frame, .kr-item.spinning .kr-item-frame { filter: none; }
+
+/* --- Kartmates: full standings under the rival row ------------------------
+   One row per kart, absolutely stacked; HUD.updateStandings moves each row
+   with translateY(place) so overtakes slide rather than jump. */
+.km-stand {
+  align-self: stretch;
+  position: relative;
+  height: calc(var(--n, 8) * 1.5em);
+  margin-top: 0.55em;
+  padding-top: 0.55em;
+  border-top: 1px solid rgba(170, 210, 255, 0.18);
+  box-sizing: content-box;
+  font-size: calc(var(--t2) * 0.78);
+}
+.km-stand-row {
+  position: absolute;
+  left: 0; right: 0; top: 0.55em;
+  height: 1.5em;
+  display: grid;
+  grid-template-columns: 1.4em 0.62em 1fr;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0 0.35em;
+  border-radius: 0.35em;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.km-stand-p {
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--dim);
+}
+.km-stand-n {
+  font-family: var(--fd);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  color: rgba(232, 242, 255, 0.82);
+}
+.km-stand-row.me { background: rgba(140, 190, 255, 0.18); z-index: 1; }
+.km-stand-row.me .km-stand-n,
+.km-stand-row.me .km-stand-p { color: #fff; }

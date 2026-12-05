@@ -220,6 +220,10 @@ export class HUD implements System {
   private relChip!: HTMLSpanElement;
   private relName!: HTMLSpanElement;
   private relVal!: HTMLSpanElement;
+  /** Kartmates: the full standings under the rival row. One row per kart,
+   *  positioned by place with a transform so overtakes slide up and down. */
+  private standWrap!: HTMLDivElement;
+  private standRows: { row: HTMLDivElement; pos: HTMLSpanElement; chip: HTMLSpanElement; name: HTMLSpanElement; place: number; me: boolean }[] = [];
   /** throttle on the gap recompute — 10 Hz is well past the eye's read rate */
   private gapT = 0;
   private posWrap!: HTMLDivElement;
@@ -473,6 +477,7 @@ export class HUD implements System {
     this.relChip = el('span', 'kr-rel-c', this.relRow);
     this.relName = el('span', 'kr-rel-n', this.relRow, 'Grid');
     this.relVal = el('span', 'kr-rel-v', this.relRow, '—');
+    this.standWrap = el('div', 'km-stand', this.posWrap) as HTMLDivElement;
   }
 
   private buildItem() {
@@ -1189,6 +1194,8 @@ export class HUD implements System {
       for (let i = 0; i < karts.length; i++) this.liveries.push(cssColor(karts[i].stats.color));
     }
 
+    this.updateStandings(karts, player);
+
     // The kart you are racing: the one ahead, or — if you are leading — the
     // one chasing you. That is the only rival whose gap you can act on.
     const want = place === 1 ? 2 : place - 1;
@@ -1232,6 +1239,36 @@ export class HUD implements System {
     }
     this.setRelState(secs < 0 ? 'ahead' : 'behind');
     setText(this.relVal, formatDelta(secs));
+  }
+
+  /**
+   * Kartmates: every racer in place order. Each kart owns one row for the
+   * whole race; only its translateY changes, so a CSS transition slides it to
+   * its new slot when places swap.
+   */
+  private updateStandings(karts: readonly IKart[], player: IKart) {
+    if (this.standRows.length !== karts.length) {
+      this.standWrap.textContent = '';
+      this.standRows = karts.map((k, i) => {
+        const row = el('div', 'km-stand-row', this.standWrap) as HTMLDivElement;
+        const pos = el('span', 'km-stand-p', row, '');
+        const chip = el('span', 'kr-rel-c km-stand-c', row);
+        const name = el('span', 'km-stand-n', row, k.stats.name);
+        setStyle(chip, '--c', this.liveries[i] || '#8fa0bb');
+        const me = k === player;
+        if (me) row.classList.add('me');
+        return { row, pos, chip, name, place: -1, me };
+      });
+      setStyle(this.standWrap, '--n', String(karts.length));
+    }
+    for (let i = 0; i < karts.length; i++) {
+      const r = this.standRows[i];
+      const place = Math.max(1, karts[i].place | 0 || i + 1);
+      if (r.place === place) continue;
+      r.place = place;
+      r.row.style.transform = `translateY(${(place - 1) * 100}%)`;
+      setText(r.pos, String(place));
+    }
   }
 
   private relState = '';
