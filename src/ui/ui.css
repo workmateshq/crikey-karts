@@ -2300,6 +2300,21 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
   background: rgba(255, 246, 228, 0.1);
   border: 2px solid var(--c, rgba(255, 240, 214, 0.3));
 }
+.km-av {
+  position: relative;
+  /* room above the avatar for the hat crown */
+  margin-top: clamp(10px, 2.2vmin, 24px);
+}
+.km-av .km-avatar { display: block; }
+/* cartoon Dundee hat, cocked a little, brim resting on the top of the head */
+.km-hat {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 112%;
+  transform: translate(-50%, -52%) rotate(-9deg);
+  pointer-events: none;
+}
 .km-avatar-cpu {
   display: grid;
   place-items: center;

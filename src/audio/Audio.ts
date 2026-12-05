@@ -38,6 +38,7 @@ import {
   type IKart,
   type System,
 } from '../types';
+import { Commentary } from './Commentary';
 import { EPS, mtof, Synth } from './Synth';
 import { Music } from './Music';
 
@@ -908,6 +909,8 @@ export class Audio implements System {
   private music: Music | null = null;
   private ambience: Ambience | null = null;
   private charge: DriftCharge | null = null;
+  /** Crikey Karts: recorded race-caller voice clips */
+  private caller: Commentary | null = null;
   private voices: KartVoice[] = [];
   private voiceKarts: IKart[] = [];
   private failed = false;
@@ -1001,6 +1004,8 @@ export class Audio implements System {
       this.synth = s;
       this.ambience = new Ambience(s);
       this.charge = new DriftCharge(s);
+      // only on a real-time context — the offline audio probe has no fetch target
+      if (!ac) this.caller = new Commentary(s);
       this.music = new Music(s);
       this.music.start();
       return true;
@@ -1092,6 +1097,7 @@ export class Audio implements System {
 
     this.syncListener(ctx, now);
     this.ensureVoices(ctx);
+    this.caller?.update(ctx);
 
     const race = ctx.race;
     const state = race?.state ?? RaceState.Racing;
@@ -1342,6 +1348,7 @@ export class Audio implements System {
         if (!e.kart.isPlayer) return;
         const laps = this.ctx?.race?.totalLaps ?? 3;
         this.lapChime(s.sfx, e.lap >= laps - 1);
+        this.caller?.lap(e.kart, e.lap, laps);
         break;
       }
       case 'finish': {
@@ -1351,6 +1358,7 @@ export class Audio implements System {
       }
       case 'countdown':
         this.countdown(s.sfx, e.n);
+        if (e.n === 0) this.caller?.go();
         break;
       case 'coin': {
         const d = this.dest(e.kart);
@@ -1967,6 +1975,8 @@ export class Audio implements System {
     this.unsub?.();
     this.unsub = null;
     this.music?.stop();
+    this.caller?.dispose();
+    this.caller = null;
     for (const v of this.voices) v.dispose();
     this.voices.length = 0;
     this.voiceKarts.length = 0;

@@ -35,6 +35,24 @@ function logoImg(parent: HTMLElement, cls: string) {
   return img;
 }
 
+/**
+ * Little cartoon Dundee hat perched on each lobby avatar: leather crown with a
+ * centre pinch, a snakeskin band with croc teeth, and a brim curled up at the
+ * sides. Inline SVG so it inherits nothing and costs no request.
+ */
+const DUNDEE_HAT_SVG = `<svg class="km-hat" viewBox="0 0 120 64" aria-hidden="true">
+  <g stroke="#2a1709" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M30 42 C29 16 42 6 60 6 C78 6 91 16 90 42 Z" fill="#7a4a29"/>
+    <path d="M60 9 C55 18 55 27 60 36" fill="none" stroke="#4a2a14" stroke-width="2.5"/>
+    <path d="M44 14 C40 20 39 26 40 30" fill="none" stroke="#a46a3f" stroke-width="2.5" opacity="0.8"/>
+    <path d="M30 31 Q60 38 90 31 L90.5 42 Q60 49 29.5 42 Z" fill="#3a2414"/>
+    <path d="M36 42.5 L39 36 L42 43.5 M46 44.6 L49 37.6 L52 45.4 M56 45.6 L59 38.4 L62 45.8 M66 45.6 L69 38.2 L72 45.2 M76 44.6 L79 37 L82 43.6"
+      fill="#f6eedc" stroke="#2a1709" stroke-width="1.6"/>
+    <path d="M3 37 C14 47 32 50 60 50 C88 50 106 47 117 37 C114 50 96 60 60 60 C24 60 6 50 3 37 Z" fill="#8a5631"/>
+    <path d="M14 47 C30 54 90 54 106 47" fill="none" stroke="#5e381c" stroke-width="2" stroke-dasharray="3 4"/>
+  </g>
+</svg>`;
+
 export class Menus {
   /** The screen currently shown — HUD reads this to decide how to fade out. */
   screen: ScreenName = 'none';
@@ -773,11 +791,13 @@ export class Menus {
       if (k) slot.style.setProperty('--c', cssColor(k.stats.color));
       el('div', 'km-slot-n', slot, `P${i + 1}`);
       if (p) {
+        const av = el('div', 'km-av', slot);
         const img = document.createElement('img');
         img.className = 'km-avatar';
         img.alt = '';
         img.src = avatarUrl(p.name);
-        slot.appendChild(img);
+        av.appendChild(img);
+        av.insertAdjacentHTML('beforeend', DUNDEE_HAT_SVG);
         el('div', 'km-slot-name', slot, p.name);
         const tags = [p.id === mp.myId ? 'You' : '', p.id === l.hostId ? 'Host' : '', p.ready ? 'Ready' : ''].filter(Boolean).join(' · ');
         el('div', 'km-slot-tag', slot, tags);

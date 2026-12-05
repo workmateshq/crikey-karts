@@ -2130,6 +2130,7 @@ export class Scenery implements System {
 
   /** Parasol cluster with deckchairs — §1's beach, which had none in frame. */
   private kitParasols(t: number, s: TrackSample, side: number, dist: number, rng: RNG, L: number): boolean {
+    if (Scenery.NO_PARASOLS) return false;
     const n = 4 + ((rng() * 4) | 0);
     let built = 0;
     for (let k = 0; k < n; k++) {
@@ -3759,6 +3760,8 @@ export class Scenery implements System {
   private static readonly NO_CROWD = true;
   /** Crikey Karts: desert instead of sea — no water, boats or buoys */
   private static readonly NO_SEA = true;
+  /** Crikey Karts: it's the outback, not the beach — no beach umbrellas */
+  private static readonly NO_PARASOLS = true;
   private static readonly NO_ARCH_BUNTING = true;
 
   /**
@@ -3928,8 +3931,10 @@ export class Scenery implements System {
     const yaw = rng() * 6.28;
     const tilt = (rng() - 0.5) * 0.16;
     const m = trs(p.x, p.y, p.z, yaw, 0.9 + rng() * 0.25, 1, 1, tilt);
-    this.sets.parasolPole.add(m, { color: _col.set(0xe6d9c2).clone(), uv: new THREE.Vector4(1, 1, 0, 0), lod: 120 });
     const cell = (rng() * 4) | 0;
+    // the draws above still run so every other prop keeps its placement
+    if (Scenery.NO_PARASOLS) { rng(); return; }
+    this.sets.parasolPole.add(m, { color: _col.set(0xe6d9c2).clone(), uv: new THREE.Vector4(1, 1, 0, 0), lod: 120 });
     this.sets.parasolTop.add(m, { uv: new THREE.Vector4(0.25, 0.25, cell * 0.25, ((rng() * 4) | 0) * 0.25), lod: 120 });
     this.dropShadow(p, 1.5, t, 0.85);
   }
