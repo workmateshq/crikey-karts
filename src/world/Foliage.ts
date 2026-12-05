@@ -45,6 +45,7 @@ const PINE_H = 6.4;
 
 export class Foliage {
   private static readonly NO_CYPRESS = true;
+  private static readonly NO_BUSHES = true;
   /**
    * Kartmates: set by Scenery. Several dressing passes could drop a bush or a
    * tree onto tarmac (a wide runoff, the outside of a corner), where it reads
@@ -545,7 +546,9 @@ export class Foliage {
   }
 
   bush(p: THREE.Vector3, scale: number, yaw: number, t: number, dry = false) {
-    if (this.onRoad(p, t, scale * 1.3)) return;
+    // Kartmates: no shrubs anywhere on the circuit — the leafy clumps along the
+    // verges and hedgerows. Callers still run; the slot just stays open.
+    if (Foliage.NO_BUSHES || this.onRoad(p, t, scale * 1.3)) return;
     const rng = this.rng;
     this.shrub.add(_mat.compose(p, _quat.setFromEuler(_euler.set(0, yaw, 0, 'YXZ')), _scl.set(scale * (0.85 + rng() * 0.4), scale * (0.8 + rng() * 0.5), scale)).clone(), {
       wind: new THREE.Vector4(rng() * 100, 1.35, 0, 0.55),

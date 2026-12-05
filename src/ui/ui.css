@@ -2449,3 +2449,26 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
 
 /* the item slot while it rides above the kart for the roulette */
 .kr-item.flying { z-index: 5; filter: drop-shadow(0 1vmin 1.8vmin rgba(4, 10, 26, 0.55)); }
+
+/* lobby header: logo, then ROOM CODE · MATE · Copy invite link on one line */
+.km-lobby-top { display: flex; flex-direction: column; align-items: center; }
+.km-lobby-head {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(8px, 1.6vmin, 18px);
+}
+.km-lobby-head .km-label { font-size: clamp(10px, 1.4vmin, 15px); letter-spacing: 0.3em; text-indent: 0; }
+.km-lobby-head .km-code-big,
+.km-lobby-head .km-code-big.km-code-long {
+  font-size: clamp(20px, 3.6vmin, 40px);
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-indent: 0.18em;
+  line-height: 1;
+}
+.km-lobby-head .km-copy { margin-top: 0; font-size: clamp(10px, 1.3vmin, 14px); padding: 0.5em 1.1em 0.55em; }
+.km-logo-sm { margin-bottom: 1.4vmin; }
+/* pressed Start race, waiting on the others */
+.kr-btn.km-waiting { filter: saturate(0.6); opacity: 0.85; }

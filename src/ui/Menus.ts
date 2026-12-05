@@ -138,7 +138,7 @@ export class Menus {
       if (t.closest('.kr-btn, .kr-card, .km-panel, input')) return;
       // The title and lobby screens are forms now; a stray tap must not start
       // a solo race or the room's race.
-      if (this.screen === 'title' || this.screen === 'lobby') return;
+      if (this.screen === 'title' || this.screen === 'lobby' || this.screen === 'results') return;
       this.tapConfirm = true;
     });
 
@@ -329,7 +329,8 @@ export class Menus {
         this.ui('confirm');
         return;
       case 'lobby':
-        if (mp.isHost) { mp.hostStart(); this.ui('confirm'); }
+        // Not from the keyboard: Space is also "fire item", and one press
+        // used to drag the whole room onto the grid. Start race is a click.
         return;
       case 'select':
         this.startRace(ctx);
@@ -339,7 +340,8 @@ export class Menus {
         this.visible(this.buttons.pause)[this.btnIndex]?.click();
         return;
       case 'results':
-        this.visible(this.buttons.results)[this.btnIndex]?.click();
+        // Same reason: the Space that fired your last shell across the line
+        // must not also press Race again. Results buttons take a click.
         return;
       default:
         if (inRace) { this.localPause = true; this.ui('pause'); }
@@ -354,7 +356,7 @@ export class Menus {
   private startRace(ctx: Ctx) {
     // Online, only the host starts a race, and it starts everyone's.
     if (mp.inRoom) {
-      if (mp.isHost) mp.hostStart();
+      mp.toggleReady();   // starts once everyone in the room has pressed it
       return;
     }
     this.clearForRace();
@@ -689,10 +691,11 @@ export class Menus {
   private buildLobby() {
     const s = this.makeScreen('kr-s-lobby');
     const inner = s.firstElementChild as HTMLDivElement;
-    const head = el('div', 'kr-stage km-lobby-head', inner);
-    logoImg(head, 'km-logo km-logo-sm');
+    const top = el('div', 'kr-stage km-lobby-top', inner);
+    logoImg(top, 'km-logo km-logo-sm');
+    const head = el('div', 'km-lobby-head', top);
     el('div', 'km-label', head, 'Room code');
-    this.lobbyCode = el('div', 'kr-title kr-gold km-code-big', head, '----');
+    this.lobbyCode = el('div', 'kr-gold km-code-big', head, '----');
     this.lobbyCopy = el('div', 'kr-btn km-btn km-copy', head, 'Copy invite link');
     this.lobbyCopy.onclick = (e) => {
       e.stopPropagation();
@@ -708,7 +711,7 @@ export class Menus {
     this.lobbyNote = el('div', 'km-note kr-stage', inner);
     const list = el('div', 'km-row kr-stage', inner);
     this.lobbyStart = el('div', 'kr-btn sel km-btn', list, 'Start race');
-    this.lobbyStart.onclick = (e) => { e.stopPropagation(); mp.hostStart(); };
+    this.lobbyStart.onclick = (e) => { e.stopPropagation(); mp.toggleReady(); };
     const leave = el('div', 'kr-btn km-btn', list, 'Leave room');
     leave.onclick = (e) => { e.stopPropagation(); mp.leave(); };
     return s;
@@ -726,28 +729,34 @@ export class Menus {
     const host = online && mp.isHost;
     // results: solo [again, title]; host [again, lobby]; guest [leave]
     const [again, title, lobby, leave] = this.resultsAll;
-    again.style.display = !online || host ? '' : 'none';
+    const [nReady, nAll] = mp.readyCount;
+    const waiting = online && mp.ready ? `Waiting ${nReady}/${nAll}` : '';
+    again.style.display = '';
+    again.textContent = waiting || 'Race again';
     title.style.display = online ? 'none' : '';
     lobby.style.display = host ? '' : 'none';
     leave.style.display = online && !host ? '' : 'none';
-    const hostName = l?.players.find((p) => p.id === l.hostId)?.name ?? 'the host';
-    this.resultsNote.textContent = online && !host ? `Waiting for ${hostName} to start the next race` : '';
+    this.resultsNote.textContent = online
+      ? `${nReady} of ${nAll} ready. The next race starts when everyone presses Race again.`
+      : '';
     // pause: online the race keeps running, only the host restarts, and quitting leaves the room
     this.pauseBadge.textContent = online ? 'Race still running' : 'Race suspended';
-    this.pauseRestart.style.display = online && !host ? 'none' : '';
+    // Online a restart would yank everyone mid-race; the room restarts by all
+    // pressing Race again at the end instead.
+    this.pauseRestart.style.display = online ? 'none' : '';
     this.pauseQuit.textContent = online ? 'Leave room' : 'Quit to title';
     this.syncButtons();
 
     if (!l) return;
     this.lobbyCode.textContent = l.roomCode;
     this.lobbyCode.classList.toggle('km-code-long', l.roomCode.length > 6);
-    this.lobbyStart.style.display = host ? '' : 'none';
+    this.lobbyStart.textContent = mp.ready ? `Waiting ${nReady}/${nAll}` : 'Start race';
+    this.lobbyStart.classList.toggle('km-waiting', mp.ready);
     const humans = l.players.length;
     const bots = Math.max(0, this.ctx.race.karts.length - humans);
-    this.lobbyNote.textContent = host
-      ? (humans === 1 ? `Share the code to race your mates, or start now against ${bots} CPU racers.`
-        : `${humans} racers${bots ? ` and ${bots} CPU` : ''}. Start when everyone's in.`)
-      : `Waiting for ${hostName} to start the race`;
+    this.lobbyNote.textContent = humans === 1
+      ? `Share the code to race your mates, or start now against ${bots} CPU racers.`
+      : `${humans} racers${bots ? ` and ${bots} CPU` : ''}. The race starts when everyone presses Start race (${nReady}/${nAll} ready).`;
 
     const key = JSON.stringify([l.players, l.hostId, mp.myId]);
     if (key === this.lobbyKey) return;
@@ -767,7 +776,7 @@ export class Menus {
         img.src = avatarUrl(p.name);
         slot.appendChild(img);
         el('div', 'km-slot-name', slot, p.name);
-        const tags = [p.id === mp.myId ? 'You' : '', p.id === l.hostId ? 'Host' : ''].filter(Boolean).join(' · ');
+        const tags = [p.id === mp.myId ? 'You' : '', p.id === l.hostId ? 'Host' : '', p.ready ? 'Ready' : ''].filter(Boolean).join(' · ');
         el('div', 'km-slot-tag', slot, tags);
       } else {
         el('div', 'km-avatar km-avatar-cpu', slot, 'CPU');

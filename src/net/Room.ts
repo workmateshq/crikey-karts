@@ -29,7 +29,8 @@ export function cleanName(name: unknown): string {
   return String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Racer';
 }
 
-export interface RoomPlayer { id: string; name: string }
+/** `ready`: pressed Start race (in the lobby) or Race again (on the results) */
+export interface RoomPlayer { id: string; name: string; ready?: boolean }
 export interface LobbyPayload {
   roomCode: string;
   hostId: string;
@@ -68,7 +69,7 @@ export class GameRoom {
       while (taken.has(`${n} ${i}`.toLowerCase())) i++;
       n = `${n.slice(0, 11)} ${i}`;
     }
-    this.players.set(id, { id, name: n });
+    this.players.set(id, { id, name: n, ready: false });
     this.order.push(id);
     if (!this.hostId) this.hostId = id;
     return { ok: true, payload: { playerId: id, ...this.lobbyPayload() } };
@@ -100,10 +101,16 @@ export class GameRoom {
         if (id !== this.hostId) return;
         others((pid) => this.hooks.send(pid, 'poses', msg));
         return;
+      case 'ready': // anyone: "I'm in for the next race" (or not, again)
+        this.players.get(id)!.ready = !!msg.on;
+        this.broadcastLobby();
+        return;
       case 'go':
       case 'lobby':
         if (id !== this.hostId) return;
         this.phase = msg.type === 'go' ? 'race' : 'lobby';
+        // Everyone has to press Start again for the race after this one.
+        this.players.forEach((p) => { p.ready = false; });
         others((pid) => this.hooks.send(pid, msg.type, msg));
         this.broadcastLobby();
         return;

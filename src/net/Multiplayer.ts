@@ -233,6 +233,37 @@ export class Multiplayer implements System, RaceNet {
     });
   }
 
+  /** am I marked ready for the next race? */
+  get ready(): boolean {
+    return !!this.lobby?.players.find((p) => p.id === this.myId)?.ready;
+  }
+
+  /** how many of the room have pressed Start / Race again */
+  get readyCount(): [number, number] {
+    const ps = this.lobby?.players ?? [];
+    return [ps.filter((p) => p.ready).length, ps.length];
+  }
+
+  /**
+   * Start race / Race again: mark myself ready (or not, pressed again). The
+   * race starts when EVERYONE in the room is ready, so nobody is dragged onto
+   * the grid by somebody else's keypress — and a room of one starts at once.
+   */
+  toggleReady() {
+    if (!this.lobby) return;
+    this.net.send({ type: 'ready', on: !this.ready });
+  }
+
+  /** host only: everyone's ready and nobody is still mid-race, so go */
+  private maybeAutoStart() {
+    if (!this.isHost || !this.lobby) return;
+    const ps = this.lobby.players;
+    if (!ps.length || !ps.every((p) => p.ready)) return;
+    const st = this.race.state;
+    if (st === RaceState.Countdown || st === RaceState.Racing) return;
+    this.hostStart();
+  }
+
   /** host: everyone in the room onto the grid */
   hostStart() {
     if (!this.isHost || !this.lobby) return;
@@ -280,6 +311,7 @@ export class Multiplayer implements System, RaceNet {
       });
     }
     this.onChange();
+    this.maybeAutoStart();
   }
 
   private startRace(lineup: RoomPlayer[]) {

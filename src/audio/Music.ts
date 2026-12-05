@@ -18,6 +18,41 @@ const LEVEL_RACE = 0.75;
 const DUCKED = 0.22;
 const EPS = 0.0001;
 
+/** level while the track plays straight out of the element, before the mixer takes it */
+const EARLY_VOLUME = 0.32;
+
+let shared: HTMLAudioElement | null = null;
+
+/**
+ * Start the track as soon as the page loads, on the loading screen.
+ *
+ * Browsers only allow sound after a click or key press (Chrome waives that for
+ * sites you visit often), so this tries straight away and otherwise starts on
+ * the first gesture anywhere, loading screen included. It plays from the
+ * element directly until `Music` routes the SAME element into the mixer, so the
+ * song carries on from where it is instead of restarting.
+ */
+export function startMusicEarly() {
+  if (shared || typeof Audio === 'undefined') return;
+  const el = new Audio(TRACK_URL);
+  el.loop = true;
+  el.preload = 'auto';
+  el.crossOrigin = 'anonymous';
+  el.volume = EARLY_VOLUME;
+  shared = el;
+  const kick = () => {
+    void el.play().then(() => {
+      removeEventListener('pointerdown', kick, true);
+      removeEventListener('keydown', kick, true);
+      removeEventListener('touchstart', kick, true);
+    }).catch(() => { /* still blocked: wait for a gesture */ });
+  };
+  addEventListener('pointerdown', kick, true);
+  addEventListener('keydown', kick, true);
+  addEventListener('touchstart', kick, true);
+  kick();
+}
+
 export class Music {
   private readonly s: Synth;
   private readonly out: GainNode;
@@ -35,11 +70,17 @@ export class Music {
     // music is simply silent.
     const ac = s.ctx as AudioContext;
     if (typeof Audio === 'undefined' || typeof ac.createMediaElementSource !== 'function') return;
-    const el = new Audio(TRACK_URL);
-    el.loop = true;
-    el.preload = 'auto';
-    el.crossOrigin = 'anonymous';
+    let el = shared;
+    if (!el) {
+      el = new Audio(TRACK_URL);
+      el.loop = true;
+      el.preload = 'auto';
+      el.crossOrigin = 'anonymous';
+      shared = el;
+    }
     ac.createMediaElementSource(el).connect(this.out);
+    // From here the mixer sets the level (menus, race, pause duck).
+    el.volume = 1;
     this.el = el;
   }
 
@@ -50,6 +91,9 @@ export class Music {
   start() {
     if (this.running) return;
     this.running = true;
+    // Already playing from the loading screen: take over at the level it had,
+    // so the hand-off into the mixer is seamless.
+    if (this.el && !this.el.paused) this.out.gain.value = EARLY_VOLUME;
     // Audio.ts only builds us after a user gesture, so play() is allowed; a
     // refusal just means silence until the next gesture resumes the context.
     void this.el?.play().catch(() => { /* autoplay refused */ });

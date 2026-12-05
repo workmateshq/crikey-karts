@@ -21,6 +21,11 @@ import { mp } from './net/Multiplayer';
 import { ChaseCamera } from './game/Camera';
 import { HUD } from './ui/HUD';
 import { Audio } from './audio/Audio';
+import { startMusicEarly } from './audio/Music';
+
+// The soundtrack starts on the loading screen (or the first click, if the
+// browser insists on one), before anything else has booted.
+startMusicEarly();
 
 const parent = document.getElementById('app')!;
 
