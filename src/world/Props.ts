@@ -24,7 +24,26 @@ import { getMaterials } from '../render/Materials';
 
 
 /** Crikey Karts: multiplier for every foliage material — muted, dry olive green */
-const OUTBACK_FOLIAGE = new THREE.Color(0.74, 0.7, 0.52);
+const OUTBACK_FOLIAGE = new THREE.Color(0.8, 0.76, 0.6);
+
+/**
+ * Crikey Karts: the leaf sheets are painted lush green; a multiply can darken
+ * them but can't take the colour out. So the sheets themselves are pulled most
+ * of the way to grey, tinted a dusty olive — bush greens, not lawn greens.
+ */
+const DRY_LEAVES = new Set(['frond', 'pine', 'shrub', 'grass']);
+const LEAF_DESAT = 0.68;
+function dryOut(px: Uint8Array) {
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i], g = px[i + 1], b = px[i + 2];
+    const l = 0.299 * r + 0.587 * g + 0.114 * b;
+    // grey with a little warmth and a hint of green left in it
+    const tr = l * 1.02, tg = l * 1.05, tb = l * 0.8;
+    px[i] = Math.min(255, r + (tr - r) * LEAF_DESAT);
+    px[i + 1] = Math.min(255, g + (tg - g) * LEAF_DESAT);
+    px[i + 2] = Math.min(255, b + (tb - b) * LEAF_DESAT);
+  }
+}
 
 export const PAL = {
   sand: 0xe3c893,
@@ -1600,6 +1619,7 @@ export class TexLib {
     const px = new Uint8Array(size * size * 4);
     const row = size * 4;
     for (let y = 0; y < size; y++) px.set(src.subarray((size - 1 - y) * row, (size - y) * row), y * row);
+    if (DRY_LEAVES.has(key)) dryOut(px);
     dilateRGB(px, size);
     const mips = coverageMips(px, size, ref);
     const tex = new THREE.DataTexture(mips[0].data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
