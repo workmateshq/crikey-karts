@@ -45,10 +45,64 @@ const PINE_H = 6.4;
 /** Crikey Karts: every palm is grown as a gum tree (eucalypt) instead. */
 const GUM_TREES = true;
 const GUM_H = 8.6;
-/** limb tips of the gum trunk, in trunk space — the canopy clumps hang off these */
-const GUM_TIPS: [number, number, number][] = [
-  [1.9, GUM_H, 0.5], [-1.5, GUM_H * 0.93, 1.1], [0.2, GUM_H * 1.04, -1.7], [-0.6, GUM_H * 0.78, -0.4],
-];
+/**
+ * The gum's branch skeleton, in trunk space, generated once from a fixed seed so
+ * every gum shares one trunk mesh. Each branch is a crooked polyline with a
+ * start/end radius; `GUM_TIPS` are the twig ends the leaf clumps hang from.
+ */
+interface GumBranch { pts: THREE.Vector3[]; r0: number; r1: number; }
+const GUM_BRANCHES: GumBranch[] = [];
+const GUM_TIPS: [number, number, number][] = [];
+{
+  let seed = 0x6a3d;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const forkY = GUM_H * 0.42;
+  // trunk: a lazy S, flaring at the foot
+  const trunk: THREE.Vector3[] = [];
+  for (let i = 0; i <= 5; i++) {
+    const t = i / 5;
+    trunk.push(new THREE.Vector3(Math.sin(t * 2.4) * 0.32 * t, t * forkY, Math.cos(t * 1.7) * 0.16 * t - 0.16 * t));
+  }
+  GUM_BRANCHES.push({ pts: trunk, r0: 0.44, r1: 0.27 });
+  const fork = trunk[trunk.length - 1];
+  /** grow a crooked branch from `from` toward `dir`, `len` long, `kinks` bends */
+  const grow = (from: THREE.Vector3, dir: THREE.Vector3, len: number, kinks: number, r0: number, r1: number, depth: number) => {
+    const pts = [from.clone()];
+    const d = dir.clone().normalize();
+    const p = from.clone();
+    const seg = len / (kinks + 1);
+    for (let k = 0; k <= kinks; k++) {
+      // each segment bends a little and keeps reaching for the light
+      d.x += (rnd() - 0.5) * 0.7;
+      d.z += (rnd() - 0.5) * 0.7;
+      d.y += 0.18;
+      d.normalize();
+      p.addScaledVector(d, seg);
+      pts.push(p.clone());
+    }
+    GUM_BRANCHES.push({ pts, r0, r1 });
+    if (depth > 0) {
+      // side shoots from the outer half of this branch
+      const shoots = depth > 1 ? 2 : 2 + ((rnd() * 2) | 0);
+      for (let s = 0; s < shoots; s++) {
+        const at = Math.min(pts.length - 2, 1 + ((rnd() * (pts.length - 2)) | 0));
+        const base = pts[at];
+        const along = pts[at + 1].clone().sub(base).normalize();
+        const side = new THREE.Vector3(-along.z, 0, along.x).multiplyScalar(rnd() < 0.5 ? -1 : 1);
+        const sd = along.clone().multiplyScalar(0.5).add(side).add(new THREE.Vector3(0, 0.35, 0));
+        const f = 1 - at / pts.length;
+        grow(base, sd, len * (0.38 + rnd() * 0.18), depth > 1 ? 2 : 1, r1 + (r0 - r1) * f * 0.55, Math.max(0.018, r1 * 0.35), depth - 1);
+      }
+    } else {
+      GUM_TIPS.push([p.x, p.y, p.z]);
+    }
+    if (depth > 0) GUM_TIPS.push([p.x, p.y, p.z]);
+  };
+  // three main limbs from the fork, plus one lower limb off the trunk
+  const mains: [number, number, number, number][] = [[1.0, 0.95, 0.35, 4.6], [-0.85, 0.9, 0.7, 4.3], [0.15, 1.0, -0.95, 4.8]];
+  for (const [x, y, z, len] of mains) grow(fork, new THREE.Vector3(x, y, z), len, 3, 0.24, 0.07, 2);
+  grow(trunk[3], new THREE.Vector3(-0.9, 0.55, -0.4), 2.8, 2, 0.13, 0.04, 1);
+}
 
 export class Foliage {
   private static readonly NO_CYPRESS = true;
@@ -269,36 +323,41 @@ export class Foliage {
     return acc.build()!;
   }
 
-  /** A gum: a leaning pale trunk that forks into crooked limbs. */
+  /** A gum: a leaning pale trunk that forks into crooked, tapering limbs. */
   private gumTrunkGeo(): THREE.BufferGeometry {
     const acc = new GeoAccum();
-    const forkY = GUM_H * 0.46;
-    const trunk = loft(
-      (t, o) => o.set(Math.sin(t * 2.4) * 0.35 * t, t * forkY, Math.cos(t * 1.7) * 0.18 * t),
-      12,
-      8,
-      (t) => lerp(0.42, 0.28, t) * (1 + Math.pow(1 - Math.min(t * 5, 1), 2) * 0.6),
-      4,
-      false,
-      false
-    );
-    acc.add(trunk, trs(0, 0, 0, 0), new THREE.Color(1, 0.97, 0.93));
-    const fx = Math.sin(2.4) * 0.35, fz = Math.cos(1.7) * 0.18;
-    for (let i = 0; i < GUM_TIPS.length; i++) {
-      const [tx, ty, tz] = GUM_TIPS[i];
-      const kink = (i % 2 ? -1 : 1) * 0.5;
-      const limb = loft(
-        (t, o) => o.set(
-          lerp(fx, tx, t) + Math.sin(t * Math.PI) * kink,
-          lerp(forkY - 0.2, ty, t) - Math.sin(t * Math.PI) * 0.3,
-          lerp(fz, tz, t) + Math.sin(t * Math.PI) * kink * 0.6),
-        8,
-        6,
-        (t) => (i === 3 ? 0.14 : 0.22) * (1 - t * 0.7),
-        3
+    for (let b = 0; b < GUM_BRANCHES.length; b++) {
+      const br = GUM_BRANCHES[b];
+      const curve = new THREE.CatmullRomCurve3(br.pts, false, 'centripetal');
+      const len = curve.getLength();
+      const isTrunk = b === 0;
+      const geo = loft(
+        (t, o) => o.copy(curve.getPoint(t)),
+        isTrunk ? 14 : Math.max(4, Math.round(len * 2.4)),
+        isTrunk ? 10 : br.r0 > 0.1 ? 7 : 5,
+        (t, ang) => {
+          const r = lerp(br.r0, br.r1, Math.pow(t, 0.85));
+          // root flare and a slightly lumpy section on the trunk
+          return isTrunk ? r * (1 + Math.pow(1 - Math.min(t * 5, 1), 2.2) * 0.75) * (1 + Math.sin(ang * 3 + t * 9) * 0.05) : r;
+        },
+        Math.max(1, Math.round(len)),
+        false,
+        !isTrunk
       );
-      acc.add(limb, trs(0, 0, 0, 0), new THREE.Color(0.97, 0.93, 0.88));
+      // Ghost-gum pale above, with the darker rough "stocking" of old bark on
+      // the lower trunk that real gums shed upward from.
+      acc.add(geo, trs(0, 0, 0, 0), isTrunk ? new THREE.Color(0.86, 0.8, 0.74) : new THREE.Color(1, 0.97, 0.93));
     }
+    // the stocking: a slightly fatter, darker sleeve over the bottom of the trunk
+    const t0 = GUM_BRANCHES[0];
+    const tc = new THREE.CatmullRomCurve3(t0.pts, false, 'centripetal');
+    const sleeve = loft(
+      (t, o) => o.copy(tc.getPoint(t * 0.32)),
+      6, 10,
+      (t, ang) => lerp(t0.r0, t0.r1, t * 0.32) * (1.04 + Math.pow(1 - Math.min(t * 1.6, 1), 2.2) * 0.75) * (1 + Math.sin(ang * 7) * 0.04),
+      2, false, false
+    );
+    acc.add(sleeve, trs(0, 0, 0, 0), new THREE.Color(0.52, 0.44, 0.38));
     return acc.build()!;
   }
 
@@ -562,14 +621,14 @@ export class Foliage {
     const crownWorldH = GUM_H * scale;
     for (let i = 0; i < GUM_TIPS.length; i++) {
       const [tx, ty, tz] = GUM_TIPS[i];
-      const clumps = i === 3 ? 2 : 3 + ((rng() * 2) | 0);
+      const clumps = 1 + ((rng() * 2) | 0);
       for (let k = 0; k < clumps; k++) {
         const a = rng() * Math.PI * 2;
         const r = 0.4 + rng() * 0.9;
         const local = new THREE.Matrix4().compose(
-          new THREE.Vector3(tx + Math.cos(a) * r, ty - 0.2 + (rng() - 0.3) * 1.0, tz + Math.sin(a) * r),
+          new THREE.Vector3(tx + Math.cos(a) * r * 0.5, ty + (rng() - 0.4) * 0.5, tz + Math.sin(a) * r * 0.5),
           new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.2 + (rng() - 0.5) * 0.5, a, (rng() - 0.5) * 0.4, 'YXZ')),
-          new THREE.Vector3(1, 1, 1).multiplyScalar(0.55 + rng() * 0.4)
+          new THREE.Vector3(1, 1, 1).multiplyScalar(0.42 + rng() * 0.3)
         );
         this.pineCanopy.add(_mat.multiplyMatrices(trunkM, local).clone(), {
           wind: new THREE.Vector4(phase, 1.4, crownWorldH, 0.6),

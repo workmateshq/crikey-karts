@@ -901,8 +901,16 @@ interface Proj {
   homing: boolean;
   /** Kartmates: >0 while a hub cap is flying off the circuit (seconds) */
   flying: number;
+  /** Crikey Karts: private see-through copy of the art material while a
+   *  homing boomerang fades out at the end of its life (null otherwise) */
+  fadeMat: THREE.MeshPhysicalMaterial | null;
   mesh: THREE.Mesh;
 }
+
+/** a homing boomerang that has hit nothing by now fades away… */
+const RED_LIFE = 15;
+/** …over this many seconds at the end of that life */
+const RED_FADE = 1.0;
 
 interface Blast {
   t: number;
@@ -988,7 +996,7 @@ export class Projectiles {
         index: i,
         kind: ItemKind.None, state: PState.Free, owner: -1, ownerLock: 0,
         pos: new THREE.Vector3(), vel: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0),
-        life: 0, bounces: 0, hintT: 0, spin: 0, scale: 1, flying: 0,
+        life: 0, bounces: 0, hintT: 0, spin: 0, scale: 1, flying: 0, fadeMat: null,
         targetId: -1, homing: false, mesh,
       });
     }
@@ -1087,6 +1095,7 @@ export class Projectiles {
   }
 
   private dress(p: Proj, kind: ItemKind) {
+    this.dropFade(p);
     const a = this.art.get(kind) ?? this.art.get(ItemKind.GreenShell)!;
     p.mesh.geometry = a.geo;
     p.mesh.material = a.mat;
@@ -1175,7 +1184,7 @@ export class Projectiles {
         p.vel.addScaledVector(owner.velocity, 0.55);
         break;
       case ItemKind.RedShell:
-        p.life = 12;
+        p.life = RED_LIFE;
         p.vel.copy(_dir).multiplyScalar(sign * RED_SPEED);
         break;
       default:
@@ -1264,6 +1273,7 @@ export class Projectiles {
           this.kill(p);
           continue;
         }
+        if (p.kind === ItemKind.RedShell && p.life < RED_FADE && p.flying <= 0) this.fadeOut(p);
         if (!this.stepLive(ctx, p, dt, karts)) continue;
       }
 
@@ -1297,6 +1307,27 @@ export class Projectiles {
   private kill(p: Proj) {
     p.state = PState.Free;
     p.mesh.visible = false;
+    this.dropFade(p);
+  }
+
+  /** Fade a homing boomerang out over the last RED_FADE s of its life. */
+  private fadeOut(p: Proj) {
+    if (!p.fadeMat) {
+      const a = this.art.get(p.kind) ?? this.art.get(ItemKind.GreenShell)!;
+      p.fadeMat = a.mat.clone();
+      p.fadeMat.transparent = true;
+      p.fadeMat.depthWrite = false;
+      p.mesh.material = p.fadeMat;
+    }
+    p.fadeMat.opacity = Math.max(0, p.life / RED_FADE);
+  }
+
+  private dropFade(p: Proj) {
+    if (!p.fadeMat) return;
+    p.fadeMat.dispose();
+    p.fadeMat = null;
+    const a = this.art.get(p.kind) ?? this.art.get(ItemKind.GreenShell)!;
+    p.mesh.material = a.mat;
   }
 
   /** Held behind the kart as a shield: it still hurts anyone who runs into it. */
@@ -1647,6 +1678,7 @@ export class Projectiles {
   }
 
   dispose() {
+    for (const p of this.pool) p.fadeMat?.dispose();
     for (const a of this.art.values()) {
       a.geo.dispose();
       a.mat.map?.dispose();
