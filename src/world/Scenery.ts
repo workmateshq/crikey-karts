@@ -327,10 +327,17 @@ export class Scenery implements System {
     this.foliage.track = ctx.track;
 
     this.water = new Water(this.u);
-    this.water.build(ctx, this.seaLevel, this.bakeSeaField());
-    this.group.add(this.water.group);
+    // Crikey Karts: outback desert, not a bay. The Water is built (update and
+    // dispose expect it) but never added to the scene; the track's sand plane
+    // (TrackGeometry.buildSea) covers the floor instead.
+    if (!Scenery.NO_SEA) {
+      this.water.build(ctx, this.seaLevel, this.bakeSeaField());
+      this.group.add(this.water.group);
+    }
 
     this.makeSets();
+    // Crikey Karts: no buoys anywhere — the sea they marked is desert now
+    if (Scenery.NO_SEA) this.sets.buoy.add = () => {};
     this.dressStartStraight();
     this.dressHarbour();
     this.dressVillage();
@@ -391,13 +398,13 @@ export class Scenery implements System {
     u.uCheer.value = this.cheer;
 
     if (this.rotor) this.rotor.rotation.z -= dt * (0.42 + u.uWindAmp.value * 0.3);
-    this.water.update(ctx);
+    if (!Scenery.NO_SEA) this.water.update(ctx);
     if (ctx.envMap) this.mats.setEnv(ctx.envMap);
   }
 
   dispose() {
     this.busOff?.();
-    this.water.dispose();
+    if (!Scenery.NO_SEA) this.water.dispose();
     this.mats.dispose();
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -1403,6 +1410,7 @@ export class Scenery implements System {
    * has, and it is what tells the eye the water is water.
    */
   private dressMarina() {
+    if (Scenery.NO_SEA) return;
     const rng = mulberry32(0x3a71ac);
     const L = this.ctx.track.length || 1;
     let built = 0;
@@ -1805,7 +1813,7 @@ export class Scenery implements System {
     }
 
     // --- lighthouse out on the seaward point, on its own rock
-    {
+    if (!Scenery.NO_SEA) {
       const s = track.sample(0.895);
       const sea = this.seaSide(0.895);
       const lat = sea * (s.halfWidth + 48);
@@ -3144,6 +3152,7 @@ export class Scenery implements System {
    * moored boat clusters mid, a breakwater silhouette far.
    */
   private dressOpenWater() {
+    if (Scenery.NO_SEA) return;
     const rng = this.rng;
 
     // --- near band: buoy lines and mooring posts marking the fairway
@@ -3473,6 +3482,7 @@ export class Scenery implements System {
 
   /** Gulls circling the bay and the harbour. */
   private dressGulls() {
+    if (Scenery.NO_SEA) return;
     const rng = this.rng;
     const track = this.ctx.track;
     const flocks = [0.06, 0.15, 0.19, 0.45, 0.68, 0.9];
@@ -3605,6 +3615,7 @@ export class Scenery implements System {
   }
 
   private jetty(t: number, s: TrackSample, sea: number, length: number) {
+    if (Scenery.NO_SEA) return;
     const rng = this.rng;
     const deckY = this.seaLevel + 1.15;
     const yaw = Math.atan2(s.binormal.x * sea, s.binormal.z * sea);
@@ -3655,6 +3666,7 @@ export class Scenery implements System {
   }
 
   private boatAt(m: THREE.Matrix4, rng: RNG, scale: number) {
+    if (Scenery.NO_SEA) return;
     const k = rng() < 0.55 ? 0 : 1;
     const bob = new THREE.Vector4(0.055 + rng() * 0.05, rng() * 6.28, 0.022 + rng() * 0.02, 0);
     const hullCol = _col.set(pick(rng, PAL.boatHulls)).clone();
@@ -3738,6 +3750,8 @@ export class Scenery implements System {
   private static readonly NO_MARSHALS = true;
   /** Kartmates: no spectators on either course (they read badly up close) */
   private static readonly NO_CROWD = true;
+  /** Crikey Karts: desert instead of sea — no water, boats or buoys */
+  private static readonly NO_SEA = true;
   private static readonly NO_ARCH_BUNTING = true;
 
   /**
@@ -4489,7 +4503,7 @@ export class Scenery implements System {
       }
       const k = rng();
       if (k < 0.3) this.monastery(x, this.seaLevel + h * 0.9, z, az + Math.PI, 0.9 + rng() * 0.5 + h * 0.004, dist, rng);
-      else if (k < 0.5) {
+      else if (k < 0.5 && !Scenery.NO_SEA) {
         const lh = lighthouseGeo(this.seaLevel + h * 0.15, this.seaLevel);
         const base = trs(x + Math.cos(az + 1.4) * r * 0.8, this.seaLevel + h * 0.14, z + Math.sin(az + 1.4) * r * 0.8, rng() * 6.28, 2.2 + rng() * 1.8);
         this.acc.backdrop.add(lh.stone, base, this.hazeTint(dist, 0xf0e6d4));
@@ -5089,6 +5103,7 @@ export class Scenery implements System {
    * costs a draw call.
    */
   private seaMidground(t: number, s: TrackSample, side: number, idx: number, rng: RNG) {
+    if (Scenery.NO_SEA) return;
     const kind = this.hash1(idx, 0x33b1);
     const yaw = Math.atan2(s.tangent.x, s.tangent.z);
 
@@ -5173,6 +5188,7 @@ export class Scenery implements System {
    * distance cue in the game and it is what a real bay is full of.
    */
   private dressFarSails() {
+    if (Scenery.NO_SEA) return;
     const rng = mulberry32(0x5a115);
     const set = this.sets.farSail;
     if (!set) return;

@@ -2833,10 +2833,16 @@ function buildSea(track: Track, lib: MatLib, root: THREE.Group) {
   const c = track.bounds.getCenter(new THREE.Vector3());
   const geo = new THREE.PlaneGeometry(6000, 6000, 72, 72);
   geo.rotateX(-Math.PI / 2);
-  const uvS = lib.scale('water-surface', 16);
+  // Crikey Karts: no sea. The bay floor is OUTBACK SAND — the shared sand
+  // set, tinted red-ochre — so the coastal cliffs now drop to a desert plain.
+  // (Scenery no longer adds the animated Water, so this plane is what shows.)
+  const uvS = lib.scale('sand', 6);
   const uv = geo.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 6000 / uvS, uv.getY(i) * 6000 / uvS);
-  const mesh = new THREE.Mesh(geo, lib.get('water-surface', () => seaMaterial(lib)));
+  const sand = (lib.get('sand', () => seaMaterial(lib)) as THREE.MeshStandardMaterial).clone();
+  sand.color = new THREE.Color(0xe08a55);
+  sand.roughness = 1;
+  const mesh = new THREE.Mesh(geo, sand);
   mesh.position.set(c.x, SEA_Y, c.z);
   // deliberately not called 'sea': the dedupe in Track.update looks for one
   mesh.name = 'track-sea-fallback';

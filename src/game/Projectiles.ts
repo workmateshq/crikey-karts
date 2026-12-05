@@ -340,6 +340,72 @@ const HUBCAP_PROFILE: number[][] = [
   [0.220, -0.020], [0.000, -0.020],
 ];
 
+/**
+ * Crikey Karts' thrown projectile: a big wooden boomerang (it replaced the
+ * hub cap). A flat, bevelled V extruded from a 2D outline and laid in the XZ
+ * plane, so the existing flat spin about Y reads as a boomerang whirling
+ * through the air. Painted stripes carry the item colour: green = straight,
+ * red = homing. ~1.2 m tip to tip — deliberately oversized so it reads at
+ * chase-camera distance.
+ */
+function boomerangArt(accent: string, accentDark: string, S = 256): MatSet {
+  const shape = new THREE.Shape();
+  // outline in metres, elbow at the top, arms sweeping down and out
+  shape.moveTo(0, 0.20);
+  shape.bezierCurveTo(0.22, 0.22, 0.46, 0.02, 0.62, -0.24);
+  shape.bezierCurveTo(0.66, -0.31, 0.58, -0.36, 0.52, -0.30);
+  shape.bezierCurveTo(0.38, -0.12, 0.18, 0.02, 0, 0.03);
+  shape.bezierCurveTo(-0.18, 0.02, -0.38, -0.12, -0.52, -0.30);
+  shape.bezierCurveTo(-0.58, -0.36, -0.66, -0.31, -0.62, -0.24);
+  shape.bezierCurveTo(-0.46, 0.02, -0.22, 0.22, 0, 0.20);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.03, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.014,
+    bevelSegments: 2, curveSegments: 18,
+  });
+  geo.translate(0, 0.06, -0.015);      // centre the V on the spin axis
+  geo.rotateX(-Math.PI / 2);           // lie flat in XZ, face up
+  geo.computeVertexNormals();
+
+  // texture in shape space: u,v are metres, mapped with repeat/offset below
+  const alb = pad(S);
+  const g = alb.g;
+  const wood = g.createLinearGradient(0, 0, S, S);
+  wood.addColorStop(0, '#c98a4b');
+  wood.addColorStop(1, '#9a5f2c');
+  g.fillStyle = wood;
+  g.fillRect(0, 0, S, S);
+  // grain
+  g.globalAlpha = 0.18;
+  g.strokeStyle = '#5c3416';
+  for (let i = 0; i < 46; i++) {
+    const y = Math.random() * S;
+    g.lineWidth = 0.6 + Math.random() * 1.4;
+    g.beginPath();
+    g.moveTo(0, y);
+    g.bezierCurveTo(S * 0.3, y + (Math.random() - 0.5) * 12, S * 0.7, y + (Math.random() - 0.5) * 12, S, y);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  // painted stripes: three bold accent bands with a dark keyline each
+  for (const y of [0.30, 0.46, 0.62]) {
+    g.fillStyle = accentDark;
+    g.fillRect(0, y * S - S * 0.032, S, S * 0.064);
+    g.fillStyle = accent;
+    g.fillRect(0, y * S - S * 0.022, S, S * 0.044);
+  }
+  const map = padTexture(alb, true);
+  map.repeat.set(1 / 1.4, 1 / 1.4);
+  map.offset.set(0.5, 0.5);
+  const mat = new THREE.MeshPhysicalMaterial({
+    map,
+    metalness: 0,
+    roughness: 0.5,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.2,
+  });
+  return { geo, mat };
+}
+
 function hubCapArt(accent: string, accentDark: string, S = 256): MatSet {
   const alb = pad(S);
   const rgh = pad(S);
@@ -875,9 +941,9 @@ export class Projectiles {
     const big = this.mobile ? 128 : 256;
     const small = this.mobile ? 64 : 128;
 
-    // Kartmates: hub caps, not shells (shellArt is kept for reference only)
-    this.art.set(ItemKind.GreenShell, hubCapArt('#3fbf52', '#1f7a30', big));
-    this.art.set(ItemKind.RedShell, hubCapArt('#e8433f', '#9a1f22', big));
+      // Crikey Karts: boomerangs (hubCapArt kept for reference only)
+    this.art.set(ItemKind.GreenShell, boomerangArt('#3fbf52', '#1f5a2a', big));
+    this.art.set(ItemKind.RedShell, boomerangArt('#e8433f', '#7a1a1c', big));
     // Kartmates: a lemon peel on the track, matching the Lemon HUD icon
     this.art.set(ItemKind.Banana, lemonPeelArt(small));
     this.art.set(ItemKind.Bomb, bombArt(small));

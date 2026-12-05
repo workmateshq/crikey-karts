@@ -62,8 +62,8 @@ export const ITEM_NAMES: Record<number, string> = {
   [ItemKind.None]: '',
   [ItemKind.Mushroom]: 'Turbo Can',
   [ItemKind.TripleMushroom]: 'Triple Turbo',
-  [ItemKind.GreenShell]: 'Hub Cap',
-  [ItemKind.RedShell]: 'Homing Hub Cap',
+  [ItemKind.GreenShell]: 'Boomerang',
+  [ItemKind.RedShell]: 'Homing Boomerang',
   [ItemKind.Banana]: 'Lemon',
   [ItemKind.Star]: 'Golden Hour',
   [ItemKind.Bolt]: 'Squall',
@@ -394,8 +394,45 @@ function hubCap(g: G, top: string, bottom: string, homing: boolean) {
   fillKey(g, badge, top, bottom, cy - 0.13, cy + 0.13, LW * 0.9);
 }
 
-function drawGreenFloat(g: G) { hubCap(g, '#b8f0a8', '#1e7a35', false); }
-function drawRedFloat(g: G) { hubCap(g, '#ffb9a4', '#b3202a', true); }
+/**
+ * Boomerang — the thrown projectile. A chunky wooden V with three painted
+ * stripes in the item colour; the homing one adds a ring round the elbow.
+ */
+function boomerang(g: G, top: string, bottom: string, homing: boolean) {
+  contact(g);
+  const p = new Path2D();
+  p.moveTo(0, -0.30);
+  p.bezierCurveTo(0.20, -0.30, 0.38, -0.08, 0.46, 0.20);
+  p.bezierCurveTo(0.49, 0.30, 0.38, 0.34, 0.33, 0.26);
+  p.bezierCurveTo(0.24, 0.06, 0.12, -0.10, 0, -0.10);
+  p.bezierCurveTo(-0.12, -0.10, -0.24, 0.06, -0.33, 0.26);
+  p.bezierCurveTo(-0.38, 0.34, -0.49, 0.30, -0.46, 0.20);
+  p.bezierCurveTo(-0.38, -0.08, -0.20, -0.30, 0, -0.30);
+  p.closePath();
+  fillKey(g, p, '#e6b07a', '#93561f', -0.32, 0.34);
+  g.save();
+  g.clip(p);
+  for (const x of [-0.33, 0.33]) {
+    for (const off of [-0.07, 0.03]) {
+      g.save();
+      g.translate(x * 0.82 + off * Math.sign(x), 0.02 + off * 0.6);
+      g.rotate(Math.sign(x) * 0.95);
+      g.fillStyle = bottom;
+      g.fillRect(-0.2, -0.03, 0.4, 0.06);
+      g.fillStyle = top;
+      g.fillRect(-0.2, -0.018, 0.4, 0.036);
+      g.restore();
+    }
+  }
+  g.restore();
+  if (homing) {
+    const ring = ellipsePath(0, -0.2, 0.085, 0.085);
+    fillKey(g, ring, top, bottom, -0.29, -0.11, LW * 0.9);
+  }
+}
+
+function drawGreenFloat(g: G) { boomerang(g, '#b8f0a8', '#1e7a35', false); }
+function drawRedFloat(g: G) { boomerang(g, '#ffb9a4', '#b3202a', true); }
 
 /** Amalfi lemon — the dropped hazard. */
 function drawLemon(g: G) {
