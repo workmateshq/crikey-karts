@@ -53,6 +53,32 @@ const DUNDEE_HAT_SVG = `<svg class="km-hat" viewBox="0 0 120 64" aria-hidden="tr
   </g>
 </svg>`;
 
+/**
+ * An embedding app's ?group=<id> (any length or characters) as a 4-letter room
+ * code. Same hash and letters (no I or O) as Among Mates / Pacmates /
+ * Roast Royale, so a Workmates space maps to the same code in all of them.
+ */
+const GROUP_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+function groupRoom(id: string | null): string | null {
+  if (!id) return null;
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < id.length; i++) {
+    const ch = id.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  let hash = 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  let code = '';
+  for (let i = 0; i < 4; i++) {
+    code += GROUP_LETTERS[hash % GROUP_LETTERS.length];
+    hash = Math.floor(hash / GROUP_LETTERS.length);
+  }
+  return code;
+}
+
 export class Menus {
   /** The screen currently shown — HUD reads this to decide how to fade out. */
   screen: ScreenName = 'none';
@@ -668,7 +694,12 @@ export class Menus {
     // A shared link (?room=ABCD, or /crikey-karts/mate, which 404.html turns into
     // ?room=mate) fills the room in and goes straight in — there's no name to
     // ask for any more, everyone races as their kart's roster name.
-    const fromLink = (new URLSearchParams(location.search).get('room') || '').trim().toUpperCase();
+    // Workmates (and any app that embeds the game) passes its own session id as
+    // ?group=<id> instead, so each space gets its own room rather than everyone
+    // sharing /mate — hashed into a 4-letter code exactly like the other Mates
+    // games, so the same space lands in the same room in every one of them.
+    const q = new URLSearchParams(location.search);
+    const fromLink = (q.get('room') || groupRoom(q.get('group')) || '').trim().toUpperCase();
     if (/^[A-Z0-9](?:[A-Z0-9-]{0,14}[A-Z0-9])$/.test(fromLink)) {
       this.linkRoom = fromLink;
       this.codeInput.maxLength = 16;
