@@ -51,7 +51,8 @@ export class Commentary {
     // PA / megaphone voicing: the announcer is talking to the whole field over
     // trackside speakers, not into your ear. So — band-limit to a horn's range,
     // push the honky upper mids, a touch of soft clipping for the cheap driver,
-    // then a short stadium slap-back plus a send into the shared reverb.
+    // then squash it hard so it sits on top of engines and music. Bone dry: the
+    // reverb send and grandstand slap-back washed the words out.
     const ac = s.ctx;
     const hp = ac.createBiquadFilter();
     hp.type = 'highpass'; hp.frequency.value = 420; hp.Q.value = 0.8;
@@ -65,21 +66,17 @@ export class Commentary {
     drive.curve = curve;
     drive.oversample = '2x';
     const pre = s.gain(1.3);
-    this.out = s.gain(1.15);
-    // slap-back off the grandstand: one quiet, dull repeat
-    const slap = ac.createDelay(0.5);
-    slap.delayTime.value = 0.13;
-    const slapTone = ac.createBiquadFilter();
-    slapTone.type = 'lowpass'; slapTone.frequency.value = 2600;
-    const slapG = s.gain(0.22);
-    const fb = s.gain(0.28);
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -26;
+    comp.knee.value = 6;
+    comp.ratio.value = 6;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.16;
+    // make-up gain for the ~12 dB the compressor takes off the peaks
+    this.out = s.gain(2.6);
     this.voiceIn = hp;
-    hp.connect(honk).connect(lp).connect(pre).connect(drive).connect(this.out);
+    hp.connect(honk).connect(lp).connect(pre).connect(drive).connect(comp).connect(this.out);
     this.out.connect(s.mix);
-    this.out.connect(slap);
-    slap.connect(slapTone).connect(slapG).connect(s.mix);
-    slapTone.connect(fb).connect(slap);
-    s.send(this.out, s.reverbIn, 0.32);
     for (const name of [...STARTS, 'lap-02', 'final-lap', ...HYPE]) this.load(name);
   }
 
