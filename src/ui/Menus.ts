@@ -768,7 +768,7 @@ export class Menus {
     const karts = (this.ctx.race as Race).karts;
     for (let i = 0; i < mp.maxPlayers; i++) {
       const p = l.players[i];
-      const k = karts[i];
+      const k = karts[mp.kartForSlot(i)];
       const slot = el('div', 'km-slot' + (p ? ' filled' : '') + (p && p.id === mp.myId ? ' you' : ''), this.lobbySlots);
       if (k) slot.style.setProperty('--c', cssColor(k.stats.color));
       el('div', 'km-slot-n', slot, `P${i + 1}`);

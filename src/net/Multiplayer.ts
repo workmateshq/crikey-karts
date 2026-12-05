@@ -292,7 +292,7 @@ export class Multiplayer implements System, RaceNet {
     if (this.race) {
       this.race.net = null;
       this.race.karts.forEach((k, i) => { k.stats.name = this.origNames[i] ?? k.stats.name; });
-      this.race.selectKart(0);
+      this.race.selectKart(this.firstKart);
       if (wasRacing || this.race.state !== RaceState.Menu) this.race.state = RaceState.Menu;
     }
     this.onBackToLobby();
@@ -307,19 +307,40 @@ export class Multiplayer implements System, RaceNet {
     if (prev && this.racing) {
       const here = new Set(l.players.map((p) => p.id));
       this.lineup.forEach((p, i) => {
-        if (!here.has(p.id)) { this.snaps.delete(i); this.guestPoses.delete(i); }
+        if (p && !here.has(p.id)) { this.snaps.delete(i); this.guestPoses.delete(i); }
       });
     }
     this.onChange();
     this.maybeAutoStart();
   }
 
+  /**
+   * Kart the first lobby slot drives: the blue one (Koa), like the solo select
+   * screen's default. The rest follow round the roster from there.
+   */
+  private get firstKart(): number {
+    const i = this.origNames.indexOf('Koa');
+    return i < 0 ? 0 : i;
+  }
+
+  /** the kart lobby slot `j` will drive (the lobby colours its slots by this) */
+  kartForSlot(j: number): number {
+    const n = this.race?.karts.length || 1;
+    return (this.firstKart + j) % n;
+  }
+
   private startRace(lineup: RoomPlayer[]) {
-    this.lineup = lineup.slice(0, this.race.karts.length);
-    const mine = this.lineup.findIndex((p) => p.id === this.myId);
-    this.myKart = mine < 0 ? 0 : mine;
+    // `lineup` is indexed by KART, not by lobby slot: slot j drives kart
+    // (firstKart + j) % n. Every peer derives the same mapping from the same
+    // 'go' message, so poses and hits keyed by kart id still agree.
+    const n = this.race.karts.length;
+    const first = this.firstKart;
+    this.lineup = new Array(n);
+    lineup.slice(0, n).forEach((p, j) => { this.lineup[this.kartForSlot(j)] = p; });
+    const mine = this.lineup.findIndex((p) => p?.id === this.myId);
+    this.myKart = mine < 0 ? first : mine;
     this.race.karts.forEach((k, i) => {
-      k.stats.name = i < this.lineup.length ? this.lineup[i].name : (this.origNames[i] ?? k.stats.name);
+      k.stats.name = this.lineup[i] ? this.lineup[i].name : (this.origNames[i] ?? k.stats.name);
     });
     this.snaps.clear();
     this.guestPoses.clear();
