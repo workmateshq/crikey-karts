@@ -3460,7 +3460,9 @@ export function patchWind(mat: THREE.Material, u: Shared, flutterAxis = 0) {
  * less in the yellow-green, so a backlit leaf is never just a brighter version
  * of its own albedo.
  */
-const SAP = new THREE.Color(0x9ad46a).convertSRGBToLinear();
+// Crikey Karts: was 0x9ad46a (lush lime) — backlit at ~4x it turned the verge
+// grass neon. Dry bush leaves glow a dusty olive-straw instead.
+const SAP = new THREE.Color(0x857f4e).convertSRGBToLinear();
 
 export function patchTranslucency(mat: THREE.Material, u: Shared, strength = 1.0) {
   patch(mat, 'trans', (sh) => {

@@ -16,7 +16,14 @@ import { GameRoom, generateRoomCode, type LobbyPayload, type Msg } from './Room'
 const PEER_PREFIX = 'kartmates-v1-';
 const CONNECT_TIMEOUT_MS = 12000;
 /** once the matchmaking server has answered, how long to wait for the room's host */
-const HOST_TIMEOUT_MS = 8000;
+const HOST_TIMEOUT_MS = 12000;
+/**
+ * How many times a link-room guest re-tries a host that is registered but slow
+ * to answer before treating it as stale and moving to a backup slot. A busy
+ * host (still loading, or a slow network) used to time out once at 8 s and the
+ * guest would quietly host MATE-2 alone — measured in an 8-client stress run.
+ */
+const HOST_RETRIES = 3;
 /** backup names a link room falls back to when a stale host holds the first */
 const LINK_SLOTS = 4;
 const SERVER_UNREACHABLE =
@@ -38,7 +45,7 @@ export function normaliseRoomName(name: unknown): string | null {
   return ROOM_NAME_RE.test(upper) ? upper : null;
 }
 
-export type JoinResult = ({ ok: true; playerId: string } & LobbyPayload) | { ok: false; error: string; notFound?: boolean; hostGone?: boolean };
+export type JoinResult = ({ ok: true; playerId: string; fallback?: boolean } & LobbyPayload) | { ok: false; error: string; notFound?: boolean; hostGone?: boolean };
 type Handler = (data: any) => void;
 
 let iceServersPromise: Promise<RTCIceServer[]> | null = null;
@@ -188,16 +195,27 @@ export class Net {
     for (let slot = 1; slot <= LINK_SLOTS; slot++) {
       const code = slot === 1 ? base : normaliseRoomName(`${base.slice(0, 13)}-${slot}`);
       if (!code) break;
+      let gone = 0;
       for (let tries = 0; tries < 4; tries++) {
         if (gen !== this.leaves) return { ok: false, error: 'Cancelled.' };
         const res = await this.join(code, name);
         if (res.ok) return res;
         last = res;
-        if ((res as { hostGone?: boolean }).hostGone) break;          // try the next slot
+        if ((res as { hostGone?: boolean }).hostGone) {
+          // the room is registered, the host just didn't answer in time: give
+          // it a few goes before deciding it's a stale tab
+          if (++gone < HOST_RETRIES) {
+            this.dispatch('status', 'The host is slow to answer. Trying again...');
+            tries--;
+            continue;
+          }
+          break;                                                       // try the next slot
+        }
         if (!(res as { notFound?: boolean }).notFound) return res;    // server unreachable etc.
         const mine = this.attempt;
         const made = await this.tryCreate(name, await getIceServers(), mine, code);
-        if (made !== 'taken') return made;
+        // hosting a backup slot means the real host never answered: say so
+        if (made !== 'taken') return made.ok && slot > 1 ? { ...made, fallback: true } : made;
         if (mine !== this.attempt) return { ok: false, error: 'Cancelled.' };
         this.dispatch('status', 'Someone just opened the room. Joining them...');
         await new Promise((r) => setTimeout(r, 800 + Math.random() * 700));

@@ -468,7 +468,8 @@ export class Foliage {
     const frondMat = this.mats.foliage(T.palmFrond(), { alphaTest: 0.38, trans: 1.35, vcol: true });
     const pineMat = this.mats.foliage(T.pineCluster(), { alphaTest: 0.42, trans: 0.9, color: 0xdfe8d8 });
     const shrubMat = this.mats.foliage(T.shrubLeaves(), { alphaTest: 0.44, trans: 0.75 });
-    const grassMat = this.mats.foliage(T.grassBlades(), { alphaTest: 0.34, trans: 1.0 });
+    // Crikey Karts: darker and less backlit — dry outback grass, not a lawn
+    const grassMat = this.mats.foliage(T.grassBlades(), { alphaTest: 0.34, trans: 0.5, color: 0xa8a494 });
     // Fresh growth is waxy, dry patches are matte — driven by the same clump
     // mask that set the instance's colour, so the two never disagree (§4).
     patchRoughFromTint(grassMat, 0.55, 0.88);

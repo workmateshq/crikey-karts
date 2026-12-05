@@ -69,6 +69,8 @@ export class Multiplayer implements System, RaceNet {
   /** latest room state, or null when not in a room */
   lobby: LobbyPayload | null = null;
   status = '';
+  /** shown in the lobby while you're alone after falling back to a backup room */
+  notice = '';
   error = '';
   busy = false;
   /** true while an online race (or its results) is running */
@@ -193,8 +195,11 @@ export class Multiplayer implements System, RaceNet {
     this.busy = false;
     this.status = '';
     if (res.ok) {
-      const { playerId: _p, ...lobby } = res as any;
+      const { playerId: _p, fallback, ...lobby } = res as any;
       this.lobby = lobby;
+      this.notice = fallback
+        ? "Couldn't reach the room's host, so you've opened a fresh room. Anyone who joins from the same link will land here with you."
+        : '';
     } else {
       const err = (res as { error: string }).error;
       if (err !== 'Cancelled.') this.error = err;

@@ -765,7 +765,9 @@ export class Menus {
     this.lobbyStart.classList.toggle('km-waiting', mp.ready);
     const humans = l.players.length;
     const bots = Math.max(0, this.ctx.race.karts.length - humans);
-    this.lobbyNote.textContent = humans === 1
+    this.lobbyNote.textContent = humans === 1 && mp.notice
+      ? mp.notice
+      : humans === 1
       ? `Share the code to race your mates, or start now against ${bots} CPU racers.`
       : `${humans} racers${bots ? ` and ${bots} CPU` : ''}. The race starts when everyone presses Start race (${nReady}/${nAll} ready).`;
 
