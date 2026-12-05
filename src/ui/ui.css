@@ -2488,7 +2488,7 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
 .km-track:hover { border-color: rgba(140, 200, 255, 0.55); }
 .km-track.on { background: rgba(46, 120, 220, 0.55); border-color: #8fd0ff; box-shadow: 0 0 2vmin rgba(80, 170, 255, 0.35); }
 .km-track-name { font-weight: 800; letter-spacing: 0.02em; font-size: 2.2vmin; color: #fff; }
-.km-tracks-title { text-align: center; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; font-size: 1.5vmin; color: rgba(220, 234, 255, 0.75); margin-top: 0.4vmin; }
+.km-tracks-title { text-align: center; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; font-size: 1.5vmin; color: rgba(220, 234, 255, 0.75); margin-top: 3.2vmin; }
 .km-track-blurb { font-size: 1.3vmin; opacity: 0.72; margin-top: 0.3vmin; color: #dbe9ff; }
 .km-tracks.locked .km-track { cursor: default; }
 .km-tracks.locked .km-track:not(.on) { opacity: 0.4; }
