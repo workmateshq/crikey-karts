@@ -324,6 +324,7 @@ export class Menus {
     switch (this.screen) {
       case 'title':
         if (mp.busy) return;
+        if (this.nameInput.value.trim()) mp.name = this.nameInput.value;
         this.selecting = true;
         this.ui('confirm');
         return;
@@ -361,6 +362,7 @@ export class Menus {
     // the select screen: without it `this.selected` only ever moved a CSS
     // highlight, and every race was driven in kart 0 whatever was clicked.
     ctx.race.selectKart(this.selected);
+    mp.applySoloName(this.selected);
     ctx.race.reset();
   }
 

@@ -1302,9 +1302,7 @@ export class Effects implements System {
       this.group.add(this.shimmer.mesh);
     }
     if (q >= Quality.Medium && ctx.track) {
-      const s = ctx.track.sample(0.16);
-      this.gulls = new Gulls(q >= Quality.High ? 18 : 10, s.pos);
-      this.group.add(this.gulls.mesh);
+      // Kartmates: no gull flock over the bay (the scenery gulls are gone too).
       this.findSpraySites(ctx);
     }
 

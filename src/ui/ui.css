@@ -2446,3 +2446,6 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
   box-shadow: inset 0 0.12vmin 0 rgba(200, 225, 255, 0.28);
 }
 .km-join .km-btn:hover, .km-join .km-btn.sel { transform: none; }
+
+/* the item slot while it rides above the kart for the roulette */
+.kr-item.flying { z-index: 5; filter: drop-shadow(0 1vmin 1.8vmin rgba(4, 10, 26, 0.55)); }

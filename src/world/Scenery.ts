@@ -321,6 +321,7 @@ export class Scenery implements System {
 
     this.surveyWorld();
     this.foliage = new Foliage(this.mats, this.u, this.rng);
+    this.foliage.track = ctx.track;
 
     this.water = new Water(this.u);
     this.water.build(ctx, this.seaLevel, this.bakeSeaField());
@@ -5173,6 +5174,9 @@ export class Scenery implements System {
     for (const set of kept) this.sets[set.name] = set;
 
     for (const k of Object.keys(this.sets)) {
+      // Kartmates: no gulls, in the sky or perched. Placed as before so the
+      // seeded layout of everything else is unchanged, but never built.
+      if (k === 'gull') continue;
       const cast = !noCast.has(k);
       const mesh = this.sets[k].build(cast, k !== 'shadow');
       if (!mesh) continue;

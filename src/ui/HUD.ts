@@ -43,6 +43,7 @@
  * nothing, and no per-frame object is allocated once the tree is built.
  */
 import './ui.css';
+import { Vector3 } from 'three';
 import { BASE_TOP_SPEED, ItemKind, RaceState, type Ctx, type IKart, type System } from '../types';
 import { Minimap } from './Minimap';
 import { Menus } from './Menus';
@@ -86,6 +87,19 @@ function dialMax(kmh: number) {
 }
 
 const ROULETTE_TIME = 1.15;
+
+// --- the roulette flies up over your kart (Kartmates) ------------------------
+/** seconds to fly from the corner to above the kart */
+const FLY_OUT = 0.22;
+/** seconds the landed item hangs above the kart before going home */
+const FLY_HOLD = 0.45;
+/** seconds to glide back to the corner */
+const FLY_BACK = 0.32;
+/** how far above the kart's centre the box rides, metres */
+const FLY_LIFT = 2.1;
+const FLY_SCALE = 0.4;
+const _fly = new Vector3();
+const easeOut = (k: number) => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
 
 // --- the drift -> mini-turbo -> boost loop ---------------------------------
 // ROUND 11. Measured on the shipped build at 1920x1080, with the kart posed at
@@ -226,6 +240,12 @@ export class HUD implements System {
   private rouletteT = -1;
   private rouletteNext = 0;
   private rouletteIdx = 0;
+  /** seconds since the box left the corner; -1 when it's home */
+  private flyT = -1;
+  /** seconds since it landed; -1 while still spinning */
+  private flyLanded = -1;
+  /** the slot's resting centre, viewport px, and the HUD's own scale */
+  private flyHome = { x: 0, y: 0, s: 1 };
 
   // speedometer
   private speedWrap!: HTMLDivElement;
@@ -628,6 +648,51 @@ export class HUD implements System {
     this.rouletteT = 0;
     this.rouletteNext = 0;
     this.itemWrap.classList.add('spinning');
+    // Measured while it is at home (untranslated), so the offset is exact.
+    if (this.flyT < 0) {
+      const r = this.itemWrap.getBoundingClientRect();
+      const w = this.itemWrap.offsetWidth || r.width || 1;
+      this.flyHome = { x: r.left + r.width / 2, y: r.top + r.height / 2, s: r.width / w || 1 };
+    }
+    this.flyT = 0;
+    this.flyLanded = -1;
+  }
+
+  /**
+   * Fly the slot from the bottom-left corner to just above the player's kart
+   * for the roulette, then back once the item has landed and been seen. The
+   * kart is projected every frame, so the box rides with it through a corner.
+   */
+  private updateFly(ctx: Ctx, dt: number) {
+    if (this.flyT < 0) return;
+    this.flyT += dt;
+    if (this.flyLanded >= 0) this.flyLanded += dt;
+    let k = easeOut(this.flyT / FLY_OUT);
+    if (this.flyLanded > FLY_HOLD) k *= 1 - easeOut((this.flyLanded - FLY_HOLD) / FLY_BACK);
+    const done = this.flyLanded > FLY_HOLD + FLY_BACK;
+    const player = ctx.race.player;
+    if (done || !player) {
+      this.flyT = -1;
+      setStyle(this.itemWrap, 'translate', '');
+      setStyle(this.itemWrap, 'scale', '');
+      this.itemWrap.classList.remove('flying');
+      return;
+    }
+    _fly.copy(player.position);
+    _fly.y += FLY_LIFT;
+    _fly.project(ctx.camera);
+    const vw = innerWidth, vh = innerHeight;
+    let x = vw / 2, y = vh * 0.32;
+    if (_fly.z < 1) {
+      x = clamp((_fly.x * 0.5 + 0.5) * vw, vw * 0.15, vw * 0.85);
+      y = clamp((-_fly.y * 0.5 + 0.5) * vh, vh * 0.16, vh * 0.7);
+    }
+    const h = this.flyHome;
+    const dx = ((x - h.x) * k) / h.s;
+    const dy = ((y - h.y) * k) / h.s;
+    this.itemWrap.classList.add('flying');
+    setStyle(this.itemWrap, 'translate', `${dx.toFixed(1)}px ${dy.toFixed(1)}px`);
+    setStyle(this.itemWrap, 'scale', (1 + FLY_SCALE * k).toFixed(3));
   }
 
   private updateItem(ctx: Ctx, dt: number) {
@@ -647,6 +712,7 @@ export class HUD implements System {
       show = ROULETTE_ORDER[this.rouletteIdx];
       if (this.rouletteT >= ROULETTE_TIME) {
         this.rouletteT = -1;
+        if (this.flyT >= 0) this.flyLanded = 0;
         this.itemWrap.classList.remove('spinning');
         show = kind;
         retrigger(this.itemIcon, 'land');
@@ -665,6 +731,8 @@ export class HUD implements System {
     this.itemWrap.classList.toggle('multi', count > 1);
     if (count > 1) setText(this.itemCount, '×' + count);
     setStyle(this.itemWrap, '--item-tint', ITEM_TINT[show] || '#ffffff');
+
+    this.updateFly(ctx, dt);
 
     if (show !== this.shownKind) {
       this.shownKind = show;

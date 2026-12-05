@@ -44,6 +44,23 @@ const PALM_H = 7.2;
 const PINE_H = 6.4;
 
 export class Foliage {
+  private static readonly NO_CYPRESS = true;
+  /**
+   * Kartmates: set by Scenery. Several dressing passes could drop a bush or a
+   * tree onto tarmac (a wide runoff, the outside of a corner), where it reads
+   * as a roadblock. Every plant is checked here instead, in one place.
+   */
+  track: { probe(p: THREE.Vector3, hint: number): { lateral: number; edgeRatio: number } } | null = null;
+
+  /** true if a plant of this footprint radius at `p` would sit on the road or its kerb */
+  private onRoad(p: THREE.Vector3, t: number, radius: number): boolean {
+    if (!this.track) return false;
+    const pr = this.track.probe(p, t);
+    const lat = Math.abs(pr.lateral);
+    if (!Number.isFinite(lat) || !(pr.edgeRatio > 0)) return false;
+    const halfWidth = lat / pr.edgeRatio;
+    return lat < halfWidth + radius + 1.2;   // 1.2 m: the kerb and a little air
+  }
   readonly meshes: THREE.Object3D[] = [];
 
   private palmTrunk!: InstSet;
@@ -405,6 +422,7 @@ export class Foliage {
    * foreground occluder in the game.
    */
   palm(p: THREE.Vector3, scale: number, yaw: number, t: number, lean = 0, leanDir = 0) {
+    if (this.onRoad(p, t, scale * 0.6)) return;
     const rng = this.rng;
     const phase = rng() * 100;
     const tilt = lean > 0 ? lean : (rng() - 0.5) * 0.13;
@@ -466,6 +484,7 @@ export class Foliage {
 
   /** Mediterranean umbrella pine. */
   pine(p: THREE.Vector3, scale: number, yaw: number, t: number) {
+    if (this.onRoad(p, t, scale * 1.6)) return;
     const rng = this.rng;
     const phase = rng() * 100;
     _euler.set((rng() - 0.5) * 0.08, yaw, (rng() - 0.5) * 0.08, 'YXZ');
@@ -496,6 +515,9 @@ export class Foliage {
 
   /** Cypress spire — the vertical accent through the village. */
   cyp(p: THREE.Vector3, scale: number, yaw: number, t: number) {
+    // Kartmates: no cypresses. Up close they read as flat lime slabs. Every
+    // caller still runs, so the slots they took simply stay open.
+    if (Foliage.NO_CYPRESS) return;
     const rng = this.rng;
     const phase = rng() * 100;
     const m = _mat.compose(p, _quat.setFromEuler(_euler.set((rng() - 0.5) * 0.05, yaw, (rng() - 0.5) * 0.05, 'YXZ')), _scl.set(scale * (0.8 + rng() * 0.3), scale, scale * (0.8 + rng() * 0.3))).clone();
@@ -523,6 +545,7 @@ export class Foliage {
   }
 
   bush(p: THREE.Vector3, scale: number, yaw: number, t: number, dry = false) {
+    if (this.onRoad(p, t, scale * 1.3)) return;
     const rng = this.rng;
     this.shrub.add(_mat.compose(p, _quat.setFromEuler(_euler.set(0, yaw, 0, 'YXZ')), _scl.set(scale * (0.85 + rng() * 0.4), scale * (0.8 + rng() * 0.5), scale)).clone(), {
       wind: new THREE.Vector4(rng() * 100, 1.35, 0, 0.55),

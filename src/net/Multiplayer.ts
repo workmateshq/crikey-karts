@@ -221,6 +221,18 @@ export class Multiplayer implements System, RaceNet {
     }, rank * HANDOVER_STAGGER_MS + Math.random() * 300);
   }
 
+  /**
+   * Solo race: the player's kart carries the name they typed on the title
+   * screen (if any); every other kart keeps its roster name.
+   */
+  applySoloName(kart: number) {
+    if (!this.race) return;
+    const mine = this.name;
+    this.race.karts.forEach((k, i) => {
+      k.stats.name = i === kart && mine ? mine : (this.origNames[i] ?? k.stats.name);
+    });
+  }
+
   /** host: everyone in the room onto the grid */
   hostStart() {
     if (!this.isHost || !this.lobby) return;
