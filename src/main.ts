@@ -155,7 +155,7 @@ const systems: System[] = [
 /** Human-readable names for the boot progress readout, indexed with `systems`. */
 const SYSTEM_LABELS = [
   'starting renderer', 'reading controls', 'raising the sun', 'mixing materials',
-  'laying the circuit', 'dressing the bay', 'rolling out the grid', 'loading item boxes',
+  'laying the circuit', 'setting up the outback', 'rolling out the grid', 'loading item boxes',
   'opening the paddock',
   'lighting the effects', 'mounting the camera', 'drawing the hud', 'tuning the engines',
   'balancing the frame',

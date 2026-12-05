@@ -276,17 +276,19 @@ interface BackdropBand {
  *  it was pulling them toward a mid grey, which is precisely the value the
  *  ladder now wants them ABOVE.
  */
+// Crikey Karts: outback, not the Riviera — low, worn red ranges and mesas
+// (roughly a fifth of the old heights), ochre rather than green and slate.
 const BACKDROP_BANDS: BackdropBand[] = [
   // coast — headlands FLANKING the bay; never across it. The darkest thing on
   // the horizon: it is the nearest, and the near end of an aerial ramp is where
   // the contrast lives.
-  { offset: 120, slots: 20, jitter: 0.14, height: [26, 62], depth: [150, 250], jag: 1.15, shoulder: 0.1, segs: 64, rings: 9, crest: 0x7d6f52, foot: 0x3f4a2c, haze: 0.03, tint: 0xa89a80, seaClear: 0.61, seaChance: 0.0, seaH: 1.0, dress: true, terraces: true },
+  { offset: 120, slots: 20, jitter: 0.14, height: [10, 24], depth: [150, 250], jag: 0.8, shoulder: 0.1, segs: 64, rings: 9, crest: 0xb8683a, foot: 0x8a4a28, haze: 0.03, tint: 0xd09a70, seaClear: 0.61, seaChance: 0.0, seaH: 1.0, dress: true, terraces: true },
   // near — the cypress-crested hills the village climbs into
-  { offset: 380, slots: 18, jitter: 0.12, height: [80, 175], depth: [300, 460], jag: 1.05, shoulder: 0.28, segs: 68, rings: 9, crest: 0x94866a, foot: 0x50593a, haze: 0.08, tint: 0xb0a894, seaClear: 0.20, seaChance: 0.5, seaH: 0.85, dress: true, terraces: true },
+  { offset: 380, slots: 18, jitter: 0.12, height: [18, 42], depth: [300, 460], jag: 0.75, shoulder: 0.28, segs: 68, rings: 9, crest: 0xc0733f, foot: 0x93502b, haze: 0.08, tint: 0xd4a27a, seaClear: 0.20, seaChance: 0.5, seaH: 0.85, dress: true, terraces: true },
   // range — a real mountain range across the bay
-  { offset: 950, slots: 16, jitter: 0.10, height: [190, 330], depth: [520, 760], jag: 1.3, shoulder: 0.4, segs: 80, rings: 8, crest: 0xa8adb4, foot: 0x77808c, haze: 0.16, tint: 0xb8bfcb, seaClear: 0.0, seaChance: 0.38, seaH: 0.55, dress: true, terraces: true },
+  { offset: 950, slots: 16, jitter: 0.10, height: [26, 60], depth: [520, 760], jag: 0.8, shoulder: 0.4, segs: 80, rings: 8, crest: 0xc98557, foot: 0xa86846, haze: 0.16, tint: 0xd8ab88, seaClear: 0.0, seaChance: 0.38, seaH: 0.55, dress: true, terraces: true },
   // far — the last silhouette before the sky
-  { offset: 1750, slots: 14, jitter: 0.08, height: [430, 740], depth: [660, 980], jag: 1.4, shoulder: 0.6, segs: 96, rings: 7, crest: 0xc6cbdb, foot: 0x9aa3bc, haze: 0.22, tint: 0xc2c8dc, seaClear: 0.0, seaChance: 0.28, seaH: 0.42, dress: true, terraces: false },
+  { offset: 1750, slots: 14, jitter: 0.08, height: [40, 85], depth: [660, 980], jag: 0.85, shoulder: 0.6, segs: 96, rings: 7, crest: 0xd29a78, foot: 0xb88466, haze: 0.22, tint: 0xdcb498, seaClear: 0.0, seaChance: 0.28, seaH: 0.42, dress: true, terraces: false },
 ];
 
 export class Scenery implements System {
@@ -2009,6 +2011,8 @@ export class Scenery implements System {
     // have a silhouette rather than being three pale pixels on the horizon.
     if (overSea) {
       if (k < 0.34) return this.kitTideRocks(t, s, side, dist, rng);
+      // Crikey Karts: rocks suit the desert; moorings, dinghies and gulls don't
+      if (Scenery.NO_SEA) return false;
       if (k < 0.62) return this.kitMooring(t, s, side, dist, yawT, rng, L);
       if (k < 0.84) return this.kitDinghies(t, s, side, dist, yawT, rng);
       return this.kitGullFlock(t, s, side, dist, rng);
@@ -2945,6 +2949,9 @@ export class Scenery implements System {
    * on either side will not take a mast.
    */
   private crossBunting(t: number, s: TrackSample, rng: RNG): boolean {
+    // Crikey Karts: no bunting strung across the road anywhere — its masts
+    // kept landing out of sight and the line hung from nothing.
+    if (Scenery.NO_SEA) return false;
     const span = s.halfWidth + 3.2;
     const a = new THREE.Vector3();
     const b = new THREE.Vector3();

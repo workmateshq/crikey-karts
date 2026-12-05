@@ -946,6 +946,41 @@ function boostMaterial(): THREE.Material {
   });
 }
 
+/**
+ * Crikey Karts' desert floor. Wind ripples (asymmetric, warped so they wander
+ * instead of ruling straight lines), darker heavy grains in the troughs, bright
+ * crests, and the terrain macro on top so a kilometre of it is not one tile.
+ */
+function desertMaterial(lib: MatLib): THREE.Material {
+  const ripple = (u: number, v: number) => {
+    const ph = v * 14 + u * 2 + fbm(u * 3, v * 3, 3) * 1.6;
+    const w = ph - Math.floor(ph);
+    // slow windward rise, steep lee face
+    return w < 0.78 ? w / 0.78 : 1 - (w - 0.78) / 0.22;
+  };
+  const s = bakeTexSet(512,
+    (u, v) => ripple(u, v) * 0.22 + fbm(u * 64, v * 64, 2) * 0.2 + fbm(u * 5, v * 5, 4) * 0.5,
+    (u, v, h, out) => {
+      // gentle: a desert floor is mostly one warm colour; ripples read in the
+      // normal map, not as dark bands (dark bands at grazing angles read as water)
+      out.copy(C_OUT_SAND).lerp(C_OUT_SAND_D, (1 - ss(-0.1, 0.6, h)) * 0.35);
+      out.lerp(_c2.setHex(0xf0b47c), ss(0.6, 1.0, h) * 0.3);            // sunlit crests
+      const grit = fbm(u * 140 + 3, v * 140 + 3, 2);
+      if (grit > 0.34) out.multiplyScalar(0.86);                         // dark heavy grains
+      else if (grit < -0.36) out.lerp(_c2.setHex(0xf6d2a2), 0.4);       // pale quartz
+      out.multiplyScalar(GROUND_GAIN * 0.74);
+    },
+    (u, v, h) => 0.96 - h * 0.08,
+    34,
+  );
+  lib.tune(s, 1);
+  const mat = new THREE.MeshStandardMaterial({
+    ...s, color: 0xffffff, roughness: 1, metalness: 0, normalScale: new THREE.Vector2(0.7, 0.7),
+  });
+  injectTerrainMacro(mat, 1.2);
+  return mat;
+}
+
 function seaMaterial(lib: MatLib): THREE.Material {
   const s = bakeTexSet(256,
     (u, v) => fbm(u * 8, v * 8, 4) * 0.5 + fbm(u * 26, v * 26, 3) * 0.3,
@@ -2707,7 +2742,22 @@ function buildCornerBoards(track: Track, lib: MatLib, root: THREE.Group) {
 
 const SKIRT_QS = [0, 0.45, 1.1, 2.0, 3.2, 4.8, 6.8, 9.2, 12, 15.4, 19.2, 22.6, SKIRT_W];
 
+// Crikey Karts: the land is outback — red sand, ochre rock, the odd patch of
+// dry saltbush — instead of green hills over a pale beach.
+const C_OUT_SAND = new THREE.Color('#d98a52');
+const C_OUT_SAND_D = new THREE.Color('#b9602f');
+const C_OUT_BUSH = new THREE.Color('#a0864a');
+const C_OUT_ROCK = new THREE.Color('#9c4f2c');
+const OUTBACK = true;
+
 function surfaceColor(surf: Surface, rock: number, y: number, x: number, z: number, out: THREE.Color) {
+  if (OUTBACK) {
+    out.copy(C_OUT_SAND).lerp(C_OUT_SAND_D, ss(-0.25, 0.4, tn2(x * 0.035, z * 0.035)));
+    if (surf === Surface.Grass) out.lerp(C_OUT_BUSH, ss(0.15, 0.55, tn2(x * 0.06 + 31, z * 0.06 + 7)) * 0.45);
+    out.lerp(C_OUT_ROCK, Math.min(0.9, rock));
+    out.multiplyScalar((1 + tn2(x * 0.013, z * 0.013) * 0.12) * GROUND_GAIN * 0.86);
+    return;
+  }
   if (surf === Surface.Sand) out.copy(C_SAND);
   else if (surf === Surface.Dirt) out.copy(C_DIRT);
   else out.copy(C_GRASS).lerp(C_GRASS_T, 0.35 + tn2(x * 0.09, z * 0.09) * 0.3);
@@ -2836,13 +2886,11 @@ function buildSea(track: Track, lib: MatLib, root: THREE.Group) {
   // Crikey Karts: no sea. The bay floor is OUTBACK SAND — the shared sand
   // set, tinted red-ochre — so the coastal cliffs now drop to a desert plain.
   // (Scenery no longer adds the animated Water, so this plane is what shows.)
-  const uvS = lib.scale('sand', 6);
+  const uvS = 9;   // metres per ripple tile
   const uv = geo.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 6000 / uvS, uv.getY(i) * 6000 / uvS);
-  const sand = (lib.get('sand', () => seaMaterial(lib)) as THREE.MeshStandardMaterial).clone();
-  sand.color = new THREE.Color(0xe08a55);
-  sand.roughness = 1;
-  const mesh = new THREE.Mesh(geo, sand);
+  const mesh = new THREE.Mesh(geo, lib.own('desert-floor', () => desertMaterial(lib)));
+  mesh.receiveShadow = true;
   mesh.position.set(c.x, SEA_Y, c.z);
   // deliberately not called 'sea': the dedupe in Track.update looks for one
   mesh.name = 'track-sea-fallback';
