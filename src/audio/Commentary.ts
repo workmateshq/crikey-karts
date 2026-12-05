@@ -29,7 +29,13 @@ const ENDS = Object.keys(files)
   .filter((n) => n.startsWith('end-'))
   .sort();
 
-const HYPE = ['bumper-to-bumper', 'absolute-stitch-up', 'big-rig', 'lizard-drinking'];
+/** clips with a fixed job; everything else in src/voice is a random/hype line */
+const FIXED = new Set(['lap-02', 'final-lap', 'back-on-track']);
+/** every other clip — drop a new mp3 in src/voice and it joins the rotation */
+const HYPE = Object.keys(files)
+  .map((k) => k.replace('../voice/', '').replace('.mp3', ''))
+  .filter((n) => !FIXED.has(n) && !n.startsWith('start-') && !n.startsWith('end-'))
+  .sort();
 
 /** seconds after GO before the field has sorted itself out of the grid */
 const SETTLE = 6;
