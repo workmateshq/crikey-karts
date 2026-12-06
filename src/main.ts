@@ -17,6 +17,7 @@ import { Scenery } from './world/Scenery';
 import { Effects } from './fx/Effects';
 import { Items } from './game/Items';
 import { Race } from './game/Race';
+import { Dollarydoos } from './game/Dollarydoos';
 import { mp } from './net/Multiplayer';
 import { ChaseCamera } from './game/Camera';
 import { HUD } from './ui/HUD';
@@ -86,6 +87,7 @@ const scenery = new Scenery();
 const effects = new Effects();
 const items = new Items();
 const race = new Race();
+const dollarydoos = new Dollarydoos();
 mp.attach(race);
 const camera = new ChaseCamera();
 const hud = new HUD();
@@ -148,14 +150,14 @@ const ctx: Ctx = {
 //   drawBudget — LOD and shadow culling, measured from the posed camera, so it
 //               must be last: its lateUpdate has to run after the chase rig's.
 const systems: System[] = [
-  pipeline, input, sky, materials, track, scenery, race, items, mp, effects, camera, hud, audio,
+  pipeline, input, sky, materials, track, scenery, race, items, dollarydoos, mp, effects, camera, hud, audio,
   drawBudget,
 ];
 
 /** Human-readable names for the boot progress readout, indexed with `systems`. */
 const SYSTEM_LABELS = [
   'starting renderer', 'reading controls', 'raising the sun', 'mixing materials',
-  'laying the circuit', 'setting up the outback', 'rolling out the grid', 'loading item boxes',
+  'laying the circuit', 'setting up the outback', 'rolling out the grid', 'loading item boxes', 'minting dollarydoos',
   'opening the paddock',
   'lighting the effects', 'mounting the camera', 'drawing the hud', 'tuning the engines',
   'balancing the frame',

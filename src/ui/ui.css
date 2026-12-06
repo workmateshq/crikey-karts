@@ -2636,3 +2636,32 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
 .km-stand-row.me { background: rgba(140, 190, 255, 0.18); z-index: 1; }
 .km-stand-row.me .km-stand-n,
 .km-stand-row.me .km-stand-p { color: #fff; }
+
+/* Crikey Karts: Dollarydoos counter, bottom centre during a race */
+.kr-doos {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  padding: calc(var(--pad) * 0.55) calc(var(--pad) * 1.1);
+  opacity: 0;
+  transition: opacity 0.3s var(--e-out);
+  pointer-events: none;
+}
+.kr-doos.on { opacity: 1; }
+.kr-doos.bump .kr-doos-in { animation: kr-punch 0.5s var(--e-spring) both; }
+.kr-doos-in {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  color: var(--paper);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: clamp(12px, 1.7vmin, 20px);
+}
+.kr-doos-in svg { width: 1.6em; height: 1.6em; }
+.kr-doos-num { font-size: 1.35em; min-width: 1.2em; text-align: right; }
+.kr-doos-label { opacity: 0.8; font-size: 0.82em; }
