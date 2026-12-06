@@ -475,7 +475,8 @@ function drawLemon(g: G) {
  */
 function drawMeatPie(g: G) {
   contact(g);
-  const RX = 0.47, RY = 0.2, CY = -0.02, SIDE = 0.16;
+  // a deeper pastry side (SIDE) makes it a proper pie; CY lifts it to stay centred
+  const RX = 0.47, RY = 0.2, CY = -0.08, SIDE = 0.27;
   // pastry side: the lower half of the rim ellipse dropped by SIDE
   const side = new Path2D();
   side.moveTo(-RX, CY);

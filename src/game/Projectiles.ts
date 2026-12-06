@@ -668,13 +668,14 @@ function lemonPeelArt(S = 128): MatSet {
  * base — with the base at the same ground gap (y ≈ -0.14) so it rests the same
  * way. Profile runs top-centre -> rim -> wall -> base-centre.
  */
+// (heights stretched 1.6x up from the base: a deeper, proper pie)
 const PIE_PROFILE: number[][] = [
-  [0.000, 0.030], [0.080, 0.027], [0.150, 0.016], [0.210, -0.002],
-  [0.248, -0.018],
+  [0.000, 0.139], [0.080, 0.134], [0.150, 0.117], [0.210, 0.088],
+  [0.248, 0.062],
   // crimped rim
-  [0.272, -0.020], [0.292, -0.034], [0.290, -0.054], [0.270, -0.064],
+  [0.272, 0.059], [0.292, 0.037], [0.290, 0.005], [0.270, -0.011],
   // pastry wall, tapering into the tin shape
-  [0.258, -0.080], [0.245, -0.112], [0.232, -0.138], [0.215, -0.150],
+  [0.258, -0.037], [0.245, -0.088], [0.232, -0.130], [0.215, -0.149],
   // base
   [0.120, -0.152], [0.000, -0.152],
 ];
