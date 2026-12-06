@@ -30,7 +30,7 @@ const ENDS = Object.keys(files)
   .sort();
 
 /** clips with a fixed job; everything else in src/voice is a random/hype line */
-const FIXED = new Set(['lap-02', 'final-lap', 'back-on-track']);
+const FIXED = new Set(['lap-02', 'final-lap', 'back-on-track', 'waiting-mate']);
 /** every other clip — drop a new mp3 in src/voice and it joins the rotation */
 /** random lines that only make sense on the last lap */
 const FINAL_LAP_ONLY = new Set(['down-to-the-wire', 'nail-biter']);
@@ -67,6 +67,8 @@ export class Commentary {
   private used = new Set<string>();
   /** the player is on the last lap (set by the final-lap call) */
   private finalLap = false;
+  /** times the player has been put back on the track this race */
+  private respawns = 0;
   /** when the announcer last finished (or started) talking */
   private lastSpoke = 0;
   private endIdx = (() => { try { return Number(localStorage.getItem('ck-end-call')) || 0; } catch { return 0; } })();
@@ -109,7 +111,7 @@ export class Commentary {
     this.voiceIn = hp;
     hp.connect(honk).connect(lp).connect(pre).connect(drive).connect(fizz).connect(comp).connect(this.out);
     this.out.connect(s.mix);
-    for (const name of [...STARTS, ...ENDS, 'lap-02', 'final-lap', 'back-on-track', ...HYPE]) this.load(name);
+    for (const name of [...STARTS, ...ENDS, 'lap-02', 'final-lap', 'back-on-track', 'waiting-mate', ...HYPE]) this.load(name);
   }
 
   private async load(name: string) {
@@ -166,6 +168,7 @@ export class Commentary {
     this.lastHype = -1e9;
     this.used.clear();
     this.finalLap = false;
+    this.respawns = 0;
     this.lastSpoke = this.goAt;
     if (STARTS.length) {
       this.say(STARTS[this.startIdx % STARTS.length], true);
@@ -195,7 +198,9 @@ export class Commentary {
 
   /** the player has just been dropped back onto the track */
   respawn() {
-    this.say('back-on-track', true);
+    // every second time you're craned back on, the announcer gets impatient
+    this.respawns++;
+    this.say(this.respawns % 2 === 0 ? 'waiting-mate' : 'back-on-track', true);
   }
 
   update(ctx: Ctx) {
