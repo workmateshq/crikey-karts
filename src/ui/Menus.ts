@@ -189,6 +189,21 @@ export class Menus {
     this.syncOnline();
   }
 
+  /**
+   * Back to the title screen with the race actually stopped. `race.reset()` on
+   * its own is "restart": it re-arms a countdown, so the old Back to title /
+   * Quit to title left a live race (CPUs driving, GO call, music) running under
+   * the title screen. Reset the grid, then park the director in Menu — the
+   * same state the game boots into.
+   */
+  private toTitle() {
+    this.localTitle = false;
+    this.localPause = false;
+    this.selecting = false;
+    this.ctx.race.reset();
+    (this.ctx.race as Race).state = RaceState.Menu;
+  }
+
   /** Every menu flag back to "a race is starting" — shared by solo and online starts. */
   private clearForRace() {
     this.forced = null;
@@ -569,9 +584,7 @@ export class Menus {
       this.localPause = false;
       this.forced = null;
       if (mp.inRoom) { mp.leave(); return; }
-      this.localTitle = true;
-      this.selecting = false;
-      this.ctx.race.reset();
+      this.toTitle();
     };
     this.pauseRestart = restart;
     this.pauseQuit = quit;
@@ -595,7 +608,7 @@ export class Menus {
     const again = el('div', 'kr-btn', list, 'Race again');
     again.onclick = () => this.startRace(this.ctx);
     const title = el('div', 'kr-btn', list, 'Back to title');
-    title.onclick = () => { this.localTitle = true; this.selecting = false; this.forced = null; this.ctx.race.reset(); };
+    title.onclick = () => { this.forced = null; this.toTitle(); };
     const lobby = el('div', 'kr-btn', list, 'Back to lobby');
     lobby.onclick = () => mp.hostLobby();
     const leave = el('div', 'kr-btn', list, 'Leave room');
