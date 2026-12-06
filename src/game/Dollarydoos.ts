@@ -156,6 +156,10 @@ function edgeBump(): THREE.CanvasTexture {
   return t;
 }
 
+/** Dollarydoos each kart (by id) has collected this race — read by the results board */
+const tally = new Map<number, number>();
+export function doosOf(kartId: number): number { return tally.get(kartId) ?? 0; }
+
 interface Coin { pos: THREE.Vector3; up: THREE.Vector3; live: boolean; backAt: number; phase: number }
 
 const _m = new THREE.Matrix4();
@@ -226,7 +230,7 @@ export class Dollarydoos implements System {
     if (!race) return;
     const state = race.state;
     // fresh layout on every race start (the circuit may now run the other way)
-    if (state === RaceState.Countdown && this.lastState !== RaceState.Countdown) { this.layout(); this.mine = 0; this.syncHud(true); }
+    if (state === RaceState.Countdown && this.lastState !== RaceState.Countdown) { this.layout(); this.mine = 0; tally.clear(); this.syncHud(true); }
     this.showHud(state === RaceState.Racing || state === RaceState.Countdown || state === RaceState.Paused);
     this.lastState = state;
     if (state === RaceState.Paused) return;
@@ -264,6 +268,7 @@ export class Dollarydoos implements System {
     c.backAt = this.time + RESPAWN_S;
     k.applyBoost(BOOST_S, BOOST_STRENGTH);
     ctx.bus.emit({ type: 'coin', kart: k });
+    tally.set(k.id, (tally.get(k.id) ?? 0) + 1);
     if (k.isPlayer) { this.mine++; this.syncHud(false); }
   }
 

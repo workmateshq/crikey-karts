@@ -1967,6 +1967,20 @@ html[data-touch][data-touch-hand="left"] .kr .kr-pos {
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
+/* Crikey Karts: results rows carry a Dollarydoos count before the time */
+.kr-row.kr-row-doos { grid-template-columns: 3.1em 0.9em 1fr auto auto; }
+.kr-row-d {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: clamp(11px, 1.85vmin, 24px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #f3d27a;
+  min-width: 3em;
+  justify-content: flex-end;
+}
+.kr-row-d svg { width: 1.1em; height: 1.1em; }
 .kr-row-t {
   font-size: clamp(11px, 1.85vmin, 24px);
   font-weight: 700;

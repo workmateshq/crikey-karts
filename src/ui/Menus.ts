@@ -14,6 +14,7 @@ import { RaceState, type Ctx, type IKart } from '../types';
 import { el, formatClock, ordinalSuffix, cssColor, clamp } from './uiUtil';
 import { ControlsMenu } from './ControlsMenu';
 import { mp, avatarUrl } from '../net/Multiplayer';
+import { doosOf } from '../game/Dollarydoos';
 import type { Race } from '../game/Race';
 import { TRACKS, applyTrack, savedTrack, saveTrack, type TrackId } from '../game/Tracks';
 
@@ -851,13 +852,18 @@ export class Menus {
 
     this.standingsEl.textContent = '';
     order.forEach((k, i) => {
-      const row = el('div', 'kr-row' + (k === player ? ' you' : ''), this.standingsEl);
+      const row = el('div', 'kr-row kr-row-doos' + (k === player ? ' you' : ''), this.standingsEl);
       row.style.setProperty('--c', cssColor(k.stats.color));
       row.style.setProperty('--d', (0.14 + i * 0.055).toFixed(3) + 's');
       const p = el('div', 'kr-row-p', row);
       p.innerHTML = `${i + 1}<sup>${ordinalSuffix(i + 1)}</sup>`;
       el('div', 'kr-row-c', row);
       el('div', 'kr-row-n', row, k.stats.name);
+      // Dollarydoos collected this race
+      const doos = el('div', 'kr-row-d', row);
+      doos.title = 'Dollarydoos';
+      doos.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e3b448" stroke="#8f6418" stroke-width="2"/><circle cx="12" cy="12" r="6.6" fill="none" stroke="#fbe39a" stroke-width="1.4"/></svg>';
+      el('span', undefined, doos, String(doosOf(k.id)));
       const t = this.finishTimes.get(k.id);
       const gap = player ? k.raceDistance - player.raceDistance : 0;
       el('div', 'kr-row-t', row,

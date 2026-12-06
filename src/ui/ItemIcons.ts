@@ -688,27 +688,19 @@ function drawEmptyBox(g: G) {
   fillKey(g, right, '#3f5470', '#16223a', -0.20, VY);
   fillKey(g, top, '#94aac6', '#556b8a', -VY, 0.02);
 
-  // the "?" — a path, not text, so it scales exactly with the box
-  const q = new Path2D();
-  q.moveTo(-0.105, -0.095);
-  q.bezierCurveTo(-0.105, -0.235, 0.125, -0.235, 0.125, -0.115);
-  q.bezierCurveTo(0.125, -0.005, 0.010, 0.010, 0.010, 0.105);
+  // Crikey Karts: "OI" instead of "?" — paths, not text, so it scales exactly
+  // with the box. Sits on the front edge of the cube, like the "?" did.
+  const oi = new Path2D();
+  oi.ellipse(-0.075, 0.06, 0.07, 0.1, 0, 0, Math.PI * 2);
+  oi.moveTo(0.1, -0.04);
+  oi.lineTo(0.1, 0.16);
   g.lineCap = 'round';
   g.strokeStyle = INK;
   g.lineWidth = LW * 2.2;
-  g.stroke(q);
+  g.stroke(oi);
   g.strokeStyle = '#cfe0f2';
   g.lineWidth = LW * 1.25;
-  g.stroke(q);
-
-  const dot = new Path2D();
-  dot.arc(0.010, 0.195, LW * 0.85, 0, Math.PI * 2);
-  g.fillStyle = INK;
-  g.lineWidth = LW * 1.1;
-  g.strokeStyle = INK;
-  g.stroke(dot);
-  g.fillStyle = '#cfe0f2';
-  g.fill(dot);
+  g.stroke(oi);
 }
 
 const TABLE: Record<number, (g: G) => void> = {

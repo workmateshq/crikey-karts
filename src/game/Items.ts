@@ -429,15 +429,17 @@ function markMaterial(ctx: Ctx): THREE.MeshStandardMaterial {
   // the shell it sits on is 0.62 of the box, so on-screen the glyph comes out
   // the same size it was — the difference is that it is now behind glass.
   const drawGlyph = (c: CanvasRenderingContext2D, size: number, fill: string | CanvasGradient) => {
-    c.font = `900 ${size * 0.72}px "SF Pro Display", system-ui, sans-serif`;
+    // Crikey Karts: "OI" instead of "?" — two letters, so a smaller face size
+    // keeps it inside the shell
+    c.font = `900 ${size * 0.5}px "SF Pro Display", system-ui, sans-serif`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
-    c.lineWidth = size * 0.085;
+    c.lineWidth = size * 0.07;
     c.strokeStyle = '#4a2404';
-    c.strokeText('?', size * 0.5, size * 0.54);
+    c.strokeText('OI', size * 0.5, size * 0.53);
     c.fillStyle = fill;
-    c.fillText('?', size * 0.5, size * 0.54);
+    c.fillText('OI', size * 0.5, size * 0.53);
   };
   const q = g.createLinearGradient(0, S * 0.16, 0, S * 0.88);
   q.addColorStop(0.00, '#fff6d8');
