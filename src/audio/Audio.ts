@@ -39,7 +39,7 @@ import {
   type System,
 } from '../types';
 import { Commentary } from './Commentary';
-import { EPS, mtof, Synth } from './Synth';
+import { EPS, mtof, Synth, type NoiseKind } from './Synth';
 import { Music } from './Music';
 
 // --- module scope scratch: nothing in update() allocates ---------------------
@@ -1390,23 +1390,23 @@ export class Audio implements System {
     switch (kind) {
       case ItemKind.GreenShell:
       case ItemKind.RedShell:
-        this.shellFire(d, kind === ItemKind.RedShell);
+        this.boomerangThrow(d, kind === ItemKind.RedShell);
         break;
       case ItemKind.Banana:
-        this.plop(d);
+        this.pieSplat(d);
         break;
       case ItemKind.Bomb:
-        this.whoosh(d, 0.34, 0.32, true);
+        this.mineDrop(d);
         break;
       case ItemKind.Star:
-        this.starJingle(d);
+        this.goldenHour(d);
         break;
       case ItemKind.Bolt:
-        this.zap(d, true);
+        this.squall(d);
         break;
       case ItemKind.Mushroom:
       case ItemKind.TripleMushroom:
-        this.blip(d, 660, 0.07, 0.16, 'triangle');
+        this.turboCan(d);
         break;
       default:
         this.blip(d, 520, 0.06, 0.1);
@@ -1715,46 +1715,7 @@ export class Audio implements System {
     s.retire(o, og);
   }
 
-  private shellFire(dest: AudioNode, homing: boolean) {
-    const s = this.synth!;
-    const t = s.now;
-    this.whoosh(dest, 0.26, 0.3, true);
-    // spinning shell: a fast vibrato on a bright tone
-    const o = s.osc('square', homing ? 520 : 430);
-    const g = s.gain(EPS);
-    const bp = s.biquad('bandpass', 1600, 2.4);
-    o.connect(bp);
-    bp.connect(g);
-    g.connect(dest);
-    const lfo = s.osc('sine', 22);
-    const lfoG = s.gain(homing ? 90 : 55);
-    lfo.connect(lfoG);
-    lfoG.connect(o.frequency);
-    o.frequency.setValueAtTime(homing ? 520 : 430, t);
-    o.frequency.exponentialRampToValueAtTime(homing ? 900 : 620, t + 0.3);
-    s.perc(g.gain, t, 0.24, 0.008, 0.34);
-    o.start(t);
-    lfo.start(t);
-    o.stop(t + 0.45);
-    lfo.stop(t + 0.45);
-    s.retire(o, bp, g, lfoG);
-    s.retire(lfo);
-  }
 
-  private plop(dest: AudioNode) {
-    const s = this.synth!;
-    const t = s.now;
-    const o = s.osc('sine', 520);
-    const g = s.gain(EPS);
-    o.connect(g);
-    g.connect(dest);
-    o.frequency.setValueAtTime(520, t);
-    o.frequency.exponentialRampToValueAtTime(150, t + 0.11);
-    s.perc(g.gain, t, 0.24, 0.004, 0.12);
-    o.start(t);
-    o.stop(t + 0.2);
-    s.retire(o, g);
-  }
 
   /** Banana: the comedy descending slide, with a rubber scuff underneath. */
   private slip(dest: AudioNode) {
@@ -1864,12 +1825,156 @@ export class Audio implements System {
     this.blip(dest, 1976, 0.16, 0.14, 'square', 0, 0.05);
   }
 
-  private starJingle(dest: AudioNode) {
-    const notes = [72, 76, 79, 84, 88];
-    for (let i = 0; i < notes.length; i++) {
-      this.blip(dest, mtof(notes[i]), 0.14, 0.16, 'triangle', 0, i * 0.055);
+  // ---- Item sounds: one that suits each item, all synthesised -------------
+
+  /** A short band of noise — the building block for the item sounds below. */
+  private noiseBurst(dest: AudioNode, kind: NoiseKind, filter: BiquadFilterType, f0: number, f1: number, q: number, vol: number, attack: number, dur: number, delay = 0) {
+    const s = this.synth!;
+    const t = s.now + delay;
+    const n = s.noise(kind, true);
+    const f = s.biquad(filter, f0, q);
+    const g = s.gain(EPS);
+    n.connect(f);
+    f.connect(g);
+    g.connect(dest);
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(f1, t + attack + dur);
+    s.perc(g.gain, t, vol, attack, dur);
+    n.start(t, Math.random() * 0.8);
+    n.stop(t + attack + dur + 0.05);
+    s.retire(n, f, g);
+    return g;
+  }
+
+  /** A sine that drops in pitch — thumps, thocks and plops. */
+  private thump(dest: AudioNode, f0: number, f1: number, vol: number, dur: number, delay = 0, type: OscillatorType = 'sine') {
+    const s = this.synth!;
+    const t = s.now + delay;
+    const o = s.osc(type, f0);
+    const g = s.gain(EPS);
+    o.connect(g);
+    g.connect(dest);
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    s.perc(g.gain, t, vol, 0.003, dur);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+    s.retire(o, g);
+  }
+
+  /** Boomerang: a wooden flick, then the "whup-whup-whup" of it spinning away
+   *  (airy noise chopped by the spin, which slows as it goes). The homing one
+   *  adds a two-note lock-on. */
+  private boomerangThrow(dest: AudioNode, homing: boolean) {
+    const s = this.synth!;
+    const t = s.now;
+    this.thump(dest, 340, 160, 0.3, 0.07);                                   // the flick off the hand
+    this.noiseBurst(dest, 'white', 'highpass', 3000, 2000, 0.7, 0.08, 0.001, 0.03);
+    const dur = 0.85;
+    const n = s.noise('pink', true);
+    const bp = s.biquad('bandpass', 900, 1.6);
+    const chop = s.gain(0);
+    const g = s.gain(EPS);
+    n.connect(bp);
+    bp.connect(chop);
+    chop.connect(g);
+    g.connect(dest);
+    bp.frequency.setValueAtTime(700, t);
+    bp.frequency.exponentialRampToValueAtTime(1500, t + 0.25);
+    bp.frequency.exponentialRampToValueAtTime(600, t + dur);
+    // The spin: an LFO on the chop gain, slowing from 14 to 8 whups a second.
+    const lfo = s.osc('sine', 14);
+    const depth = s.gain(0.5);
+    lfo.frequency.setValueAtTime(14, t);
+    lfo.frequency.linearRampToValueAtTime(8, t + dur);
+    lfo.connect(depth);
+    depth.connect(chop.gain);
+    chop.gain.setValueAtTime(0.5, t);
+    g.gain.setValueAtTime(EPS, t);
+    g.gain.exponentialRampToValueAtTime(0.6, t + 0.08);
+    g.gain.setValueAtTime(0.6, t + 0.3);
+    g.gain.exponentialRampToValueAtTime(EPS, t + dur);
+    n.start(t, Math.random());
+    lfo.start(t);
+    n.stop(t + dur + 0.05);
+    lfo.stop(t + dur + 0.05);
+    s.retire(n, bp, chop, g);
+    s.retire(lfo, depth);
+    if (homing) {
+      this.blip(dest, 988, 0.06, 0.1, 'square', 0, 0.06);
+      this.blip(dest, 1319, 0.09, 0.1, 'square', 0, 0.14);
     }
   }
+
+  /** Meat pie: a squelchy splat as it lands behind you, with a crackle of pastry. */
+  private pieSplat(dest: AudioNode) {
+    this.thump(dest, 260, 70, 0.4, 0.16);
+    this.noiseBurst(dest, 'pink', 'lowpass', 1800, 300, 1.4, 0.45, 0.004, 0.18);   // the squelch
+    this.noiseBurst(dest, 'crackle', 'highpass', 2500, 4000, 0.8, 0.12, 0.002, 0.12, 0.02);   // flaky pastry
+  }
+
+  /** Harbour mine: a heavy metal clunk, a buoy bell's clang, and a splash. */
+  private mineDrop(dest: AudioNode) {
+    const s = this.synth!;
+    const t = s.now;
+    this.thump(dest, 150, 55, 0.4, 0.22);
+    this.noiseBurst(dest, 'white', 'bandpass', 2400, 1800, 3, 0.12, 0.001, 0.05);   // metal on metal
+    // The bell: inharmonic partials, ringing out.
+    const partials: [number, number][] = [[523, 0.12], [1251, 0.07], [1972, 0.04], [2760, 0.025]];
+    for (const [f, v] of partials) {
+      const o = s.osc('sine', f);
+      const g = s.gain(EPS);
+      o.connect(g);
+      g.connect(dest);
+      s.perc(g.gain, t + 0.03, v, 0.002, 1.1 * (600 / f) + 0.25);
+      o.start(t + 0.03);
+      o.stop(t + 1.6);
+      s.retire(o, g);
+    }
+    this.noiseBurst(dest, 'pink', 'lowpass', 3000, 400, 0.9, 0.24, 0.02, 0.4, 0.08);   // splash
+  }
+
+  /** Squall: a crack of thunder, the long roll after it, and a gust of wind. */
+  private squall(dest: AudioNode) {
+    const s = this.synth!;
+    const crack = this.noiseBurst(dest, 'white', 'highpass', 1800, 600, 0.7, 0.3, 0.001, 0.14);
+    s.send(crack, s.reverbIn, 0.3);
+    this.thump(dest, 90, 38, 0.3, 0.5);
+    // The roll: low, uneven rumbles.
+    for (let i = 0; i < 4; i++) {
+      this.noiseBurst(dest, 'pink', 'lowpass', 420, 120, 0.8, 0.16 - i * 0.03, 0.06, 0.45 + i * 0.1, 0.12 + i * 0.22 + Math.random() * 0.08);
+    }
+    this.whoosh(dest, 0.9, 0.15, false, 0.15);   // the gust
+  }
+
+  /** Turbo can: the tab cracking open, a fizz, and a revving rise. */
+  private turboCan(dest: AudioNode) {
+    this.noiseBurst(dest, 'white', 'highpass', 5000, 3500, 0.7, 0.3, 0.001, 0.04);   // crack
+    this.noiseBurst(dest, 'white', 'bandpass', 7000, 4200, 1.2, 0.22, 0.01, 0.35, 0.03);   // fizz
+    this.blip(dest, 220, 0.32, 0.18, 'sawtooth', 880, 0.05);   // whoosh up
+  }
+
+  /** Golden hour: a warm swell of a chord with sparkles over it. */
+  private goldenHour(dest: AudioNode) {
+    const s = this.synth!;
+    const t = s.now;
+    for (const m of [60, 64, 67, 71, 74]) {
+      const o = s.osc('triangle', mtof(m));
+      const g = s.gain(EPS);
+      o.connect(g);
+      g.connect(dest);
+      const send = s.send(g, s.reverbIn, 0.4);
+      g.gain.setValueAtTime(EPS, t);
+      g.gain.exponentialRampToValueAtTime(0.022, t + 0.25);
+      g.gain.exponentialRampToValueAtTime(EPS, t + 1.4);
+      o.start(t);
+      o.stop(t + 1.45);
+      s.retire(o, g, send);
+    }
+    const sparkle = [84, 88, 91, 96, 91, 100];
+    for (let i = 0; i < sparkle.length; i++) this.blip(dest, mtof(sparkle[i]), 0.12, 0.06, 'sine', 0, 0.05 + i * 0.09);
+  }
+
 
   private lapChime(dest: AudioNode, final: boolean) {
     const notes = final ? [76, 81, 88] : [69, 76, 81];

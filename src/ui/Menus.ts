@@ -801,10 +801,9 @@ export class Menus {
         const img = document.createElement('img');
         img.className = 'km-avatar';
         img.alt = '';
-        const who = mp.rosterName(i);
-        img.src = avatarUrl(who);
+        img.src = avatarUrl(mp.rosterName(i));   // (the kart's own driver portrait)
         av.appendChild(img);
-        el('div', 'km-slot-name', slot, who);
+        el('div', 'km-slot-name', slot, mp.displayName(i, p));
         const tags = [p.id === mp.myId ? 'You' : '', p.id === l.hostId ? 'Host' : '', p.ready ? 'Ready' : ''].filter(Boolean).join(' · ');
         el('div', 'km-slot-tag', slot, tags);
       } else {

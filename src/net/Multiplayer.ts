@@ -59,6 +59,22 @@ interface Snap {
 const _target = new THREE.Vector3();
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
+/** the name nobody chose: what the room gets when there's no Workmates name */
+const PLACEHOLDER_NAME = 'Mate';
+/** your Workmates name, when Workmates opened the game (`?name=`) */
+function linkName(): string | null {
+  try {
+    const n = new URLSearchParams(location.search).get('name');
+    const c = n ? cleanName(n) : '';
+    return c && c !== 'Racer' ? c : null;
+  } catch { return null; }
+}
+/** a player's real name, or null for the placeholder (or its de-duped "Mate 2") */
+function realName(p: RoomPlayer | null | undefined): string | null {
+  if (!p || !p.name) return null;
+  return new RegExp(`^${PLACEHOLDER_NAME}( \\d+)?$`).test(p.name) ? null : p.name;
+}
+
 export function avatarUrl(name: string): string {
   // DiceBear's "Initial Face" (CC0), seeded by name, like Pickymates and Sussmates.
   return `https://api.dicebear.com/10.x/initial-face/svg?seed=${encodeURIComponent(name || 'Racer')}`;
@@ -111,16 +127,22 @@ export class Multiplayer implements System, RaceNet {
   get myId() { return this.net.localId; }
 
   /**
-   * Crikey Karts: no name entry — everyone races as their kart's Aussie roster
-   * name. The room protocol still wants a name per peer, so send a fixed one
-   * (Room de-dupes it); nothing on screen shows it.
+   * Crikey Karts: no name entry. Opened from a Workmates space, the link
+   * carries your name there (`?name=`), and you race as that; otherwise
+   * everyone races as their kart's Aussie roster name, and the room protocol
+   * gets a fixed placeholder (Room de-dupes it) that nothing shows.
    */
-  get name(): string { return 'Mate'; }
-  set name(_v: string) { /* names come from the roster */ }
+  get name(): string { return linkName() ?? PLACEHOLDER_NAME; }
+  set name(_v: string) { /* from the link, or the roster */ }
 
   /** the roster name of the kart a lobby slot drives */
   rosterName(slot: number): string {
     return this.origNames[this.kartForSlot(slot)] ?? `P${slot + 1}`;
+  }
+
+  /** what to call a player: their Workmates name, or their kart's roster name */
+  displayName(slot: number, p: RoomPlayer | null | undefined): string {
+    return realName(p) ?? this.rosterName(slot);
   }
 
   /** wired by main.ts before boot */
@@ -363,7 +385,7 @@ export class Multiplayer implements System, RaceNet {
     const mine = this.lineup.findIndex((p) => p?.id === this.myId);
     this.myKart = mine < 0 ? first : mine;
     this.race.karts.forEach((k, i) => {
-      k.stats.name = this.origNames[i] ?? k.stats.name;
+      k.stats.name = realName(this.lineup[i]) ?? this.origNames[i] ?? k.stats.name;
     });
     this.snaps.clear();
     this.guestPoses.clear();
